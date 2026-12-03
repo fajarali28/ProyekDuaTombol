@@ -749,22 +749,21 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             }
         val previousButton = musicControl("⏮", "Lagu sebelumnya") { playAdjacentTrack(-1) }
-        var playPauseButton: TextView? = null
-        val playPauseControl = musicControl(
+        val playPauseButton = musicControl(
             if (MusicPlaybackService.isPlaying) "Ⅱ" else "▶",
             "Putar atau jeda", true
-        ) {
+        ) { }
+        playPauseButton.setOnClickListener {
             toggleMusicPlayback()
-            playPauseButton?.text = if (MusicPlaybackService.isPlaying) "▶" else "Ⅱ"
+            playPauseButton.text = if (MusicPlaybackService.isPlaying) "▶" else "Ⅱ"
         }
         controls.addView(previousButton,
             LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
-        playPauseButton = playPauseControl
-        controls.addView(playPauseControl,
+        controls.addView(playPauseButton,
             LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(10) })
         controls.addView(musicControl("■", "Hentikan musik") {
             stopCustomMusic()
-            playPauseButton?.text = "▶"
+            playPauseButton.text = "▶"
         }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
         controls.addView(musicControl("⏭", "Lagu berikutnya") { playAdjacentTrack(1) },
             LinearLayout.LayoutParams(dp(44), dp(44)))
