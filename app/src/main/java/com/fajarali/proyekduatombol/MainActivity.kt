@@ -160,6 +160,8 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
 
+        val buttonTypeface = Typeface.createFromAsset(assets, "fonts/Nunito-ExtraBold.ttf")
+
         fun makeChoice(
             label: String,
             color: Int,
@@ -186,10 +188,7 @@ class MainActivity : Activity() {
             val labelView = TextView(this).apply {
                 text = label
                 textSize = if (label.contains("\\n")) 14.5f else 16f
-                // Rounded Android system typeface fallback with extra-bold emphasis.
-                // This keeps the UI self-contained on devices without a bundled Nunito font.
-                typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
-                paint.isFakeBoldText = true
+                typeface = buttonTypeface
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
