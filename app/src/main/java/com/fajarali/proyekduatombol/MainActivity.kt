@@ -4,6 +4,9 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
@@ -43,6 +46,17 @@ class MainActivity : Activity() {
     private var musicPlayer: MediaPlayer? = null
     private var musicPrepared = false
     private var activityVisible = false
+    private var musicStateReceiverRegistered = false
+    private val musicStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != MusicPlaybackService.ACTION_STATE_CHANGED) return
+            if (intent.getBooleanExtra(MusicPlaybackService.EXTRA_IS_PLAYING, false)) {
+                musicPlayer?.let { if (musicPrepared && it.isPlaying) it.pause() }
+            } else if (activityVisible) {
+                startBackgroundMusicIfNeeded()
+            }
+        }
+    }
     private var currentTrackIndex = -1
     private var musicDialog: AlertDialog? = null
     private val musicHandler = Handler(Looper.getMainLooper())
@@ -761,10 +775,6 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
         controls.addView(playPauseButton,
             LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(10) })
-        controls.addView(musicControl("■", "Hentikan musik") {
-            stopCustomMusic()
-            playPauseButton.text = "▶"
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
         controls.addView(musicControl("⏭", "Lagu berikutnya") { playAdjacentTrack(1) },
             LinearLayout.LayoutParams(dp(44), dp(44)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, -2))
@@ -909,16 +919,13 @@ class MainActivity : Activity() {
         if (!MusicPlaybackService.isActive) {
             localTracks().firstOrNull()?.let { playTrack(it) }
         } else {
-            serviceIntent(MusicPlaybackService.ACTION_TOGGLE)
-            if (!MusicPlaybackService.isPlaying) {
+            if (MusicPlaybackService.isPlaying) {
+                serviceIntent(MusicPlaybackService.ACTION_TOGGLE)
+            } else {
                 musicPlayer?.let { if (musicPrepared && it.isPlaying) it.pause() }
+                serviceIntent(MusicPlaybackService.ACTION_TOGGLE)
             }
         }
-    }
-
-    private fun stopCustomMusic() {
-        serviceIntent(MusicPlaybackService.ACTION_STOP)
-        musicHandler.postDelayed({ if (activityVisible) startBackgroundMusicIfNeeded() }, 350L)
     }
 
     private fun playAdjacentTrack(direction: Int) {
@@ -968,7 +975,7 @@ class MainActivity : Activity() {
     }
 
     private fun startBackgroundMusicIfNeeded() {
-        if (!MusicPlaybackService.isActive && musicPrepared) {
+        if (!MusicPlaybackService.isPlaying && musicPrepared) {
             try { musicPlayer?.start() } catch (_: Exception) { }
         }
     }
@@ -976,11 +983,25 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         activityVisible = true
+        if (!musicStateReceiverRegistered) {
+            val filter = IntentFilter(MusicPlaybackService.ACTION_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(musicStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(musicStateReceiver, filter)
+            }
+            musicStateReceiverRegistered = true
+        }
         startBackgroundMusicIfNeeded()
     }
 
     override fun onStop() {
         activityVisible = false
+        if (musicStateReceiverRegistered) {
+            unregisterReceiver(musicStateReceiver)
+            musicStateReceiverRegistered = false
+        }
         musicPlayer?.let { player ->
             if (musicPrepared && player.isPlaying) player.pause()
         }
