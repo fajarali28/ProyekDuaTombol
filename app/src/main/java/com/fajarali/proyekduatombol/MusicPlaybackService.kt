@@ -25,6 +25,8 @@ class MusicPlaybackService : Service() {
         const val ACTION_PREVIOUS = "com.fajarali.proyekduatombol.action.PREVIOUS"
         const val ACTION_STOP = "com.fajarali.proyekduatombol.action.STOP"
         const val EXTRA_PATH = "track_path"
+        const val ACTION_STATE_CHANGED = "com.fajarali.proyekduatombol.action.STATE_CHANGED"
+        const val EXTRA_IS_PLAYING = "is_playing"
         private const val CHANNEL_ID = "bebep_music_playback"
         private const val NOTIFICATION_ID = 2401
 
@@ -98,11 +100,13 @@ class MusicPlaybackService : Service() {
                 ready.start()
                 isPlaying = true
                 updateMediaState()
+                broadcastPlaybackState()
             }
             nextPlayer.setOnCompletionListener { playAdjacent(1) }
             nextPlayer.setOnErrorListener { _, _, _ ->
                 isPlaying = false
                 updateMediaState()
+                broadcastPlaybackState()
                 true
             }
             nextPlayer.prepareAsync()
@@ -138,15 +142,25 @@ class MusicPlaybackService : Service() {
         try { player?.pause() } catch (_: Exception) { }
         isPlaying = false
         updateMediaState()
+        broadcastPlaybackState()
     }
 
     private fun stopPlaybackAndService() {
         releasePlayer()
         currentTrackPath = null
         isActive = false
+        broadcastPlaybackState()
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
         else stopForeground(true)
         stopSelf()
+    }
+
+    private fun broadcastPlaybackState() {
+        sendBroadcast(
+            Intent(ACTION_STATE_CHANGED)
+                .setPackage(packageName)
+                .putExtra(EXTRA_IS_PLAYING, isPlaying)
+        )
     }
 
     private fun releasePlayer() {
