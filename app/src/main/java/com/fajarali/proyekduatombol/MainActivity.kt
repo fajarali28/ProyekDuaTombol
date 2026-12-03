@@ -714,15 +714,57 @@ class MainActivity : Activity() {
                 }
                 isClickable = true
                 isFocusable = true
+                var pressAnimator: ValueAnimator? = null
+                setOnTouchListener { touched, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            pressAnimator?.cancel()
+                            pressAnimator = ValueAnimator.ofFloat(1f, 0.93f).apply {
+                                duration = 90L
+                                interpolator = AccelerateDecelerateInterpolator()
+                                addUpdateListener {
+                                    val scale = it.animatedValue as Float
+                                    touched.scaleX = scale
+                                    touched.scaleY = scale
+                                }
+                                start()
+                            }
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            pressAnimator?.cancel()
+                            pressAnimator = ValueAnimator.ofFloat(touched.scaleX, 1f).apply {
+                                duration = 130L
+                                interpolator = OvershootInterpolator(1.3f)
+                                addUpdateListener {
+                                    val scale = it.animatedValue as Float
+                                    touched.scaleX = scale
+                                    touched.scaleY = scale
+                                }
+                                start()
+                            }
+                        }
+                    }
+                    false
+                }
                 setOnClickListener { action() }
             }
-        controls.addView(musicControl("⏮", "Lagu sebelumnya") { playAdjacentTrack(-1) },
-            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
-        controls.addView(musicControl(if (MusicPlaybackService.isPlaying) "Ⅱ" else "▶", "Putar atau jeda", true) {
+        val previousButton = musicControl("⏮", "Lagu sebelumnya") { playAdjacentTrack(-1) }
+        var playPauseButton: TextView? = null
+        val playPauseControl = musicControl(
+            if (MusicPlaybackService.isPlaying) "Ⅱ" else "▶",
+            "Putar atau jeda", true
+        ) {
             toggleMusicPlayback()
-        }, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(10) })
+            playPauseButton?.text = if (MusicPlaybackService.isPlaying) "▶" else "Ⅱ"
+        }
+        controls.addView(previousButton,
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
+        playPauseButton = playPauseControl
+        controls.addView(playPauseControl,
+            LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(10) })
         controls.addView(musicControl("■", "Hentikan musik") {
             stopCustomMusic()
+            playPauseButton?.text = "▶"
         }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
         controls.addView(musicControl("⏭", "Lagu berikutnya") { playAdjacentTrack(1) },
             LinearLayout.LayoutParams(dp(44), dp(44)))
