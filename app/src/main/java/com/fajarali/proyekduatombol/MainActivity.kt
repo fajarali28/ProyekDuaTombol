@@ -50,11 +50,11 @@ class MainActivity : Activity() {
     private val musicPrefs by lazy { getSharedPreferences("local_music_library", MODE_PRIVATE) }
     private val seekUpdater = object : Runnable {
         override fun run() {
-            val player = musicPlayer
+            val player = MusicPlaybackService.player
             val seek = activeSeekBar
-            if (player != null && musicPrepared && seek != null) {
+            if (player != null && MusicPlaybackService.isActive && seek != null) {
                 try {
-                    if (player.isPlaying) seek.progress = player.currentPosition
+                    if (MusicPlaybackService.isPlaying) seek.progress = player.currentPosition
                     seek.max = player.duration.coerceAtLeast(1)
                 } catch (_: Exception) { }
             }
@@ -557,6 +557,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
+        prepareBackgroundMusic()
         musicHandler.post(seekUpdater)
     }
 
@@ -680,13 +681,13 @@ class MainActivity : Activity() {
         panel.addView(nowPlaying, LinearLayout.LayoutParams(-1, -2))
 
         val seek = SeekBar(this).apply {
-            max = musicPlayer?.duration?.coerceAtLeast(1) ?: 1
-            progress = if (musicPrepared) musicPlayer?.currentPosition ?: 0 else 0
+            max = MusicPlaybackService.player?.duration?.coerceAtLeast(1) ?: 1
+            progress = MusicPlaybackService.player?.currentPosition ?: 0
             progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(137, 91, 169))
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(137, 91, 169))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser && musicPrepared) musicPlayer?.seekTo(progress)
+                    if (fromUser && MusicPlaybackService.isActive) MusicPlaybackService.player?.seekTo(progress)
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -699,18 +700,32 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        fun controlButton(label: String, action: () -> Unit): Button =
-            Button(this).apply {
-                text = label
-                textSize = 12f
-                setTextColor(Color.rgb(104, 69, 131))
+        fun musicControl(symbol: String, description: String, primary: Boolean = false, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = symbol
+                textSize = if (primary) 25f else 19f
+                gravity = Gravity.CENTER
+                contentDescription = description
+                setTextColor(if (primary) Color.WHITE else Color.rgb(111, 75, 137))
+                background = GradientDrawable().apply {
+                    setColor(if (primary) Color.rgb(137, 87, 163) else Color.rgb(244, 235, 248))
+                    cornerRadius = dp(28).toFloat()
+                    if (!primary) setStroke(dp(1), Color.rgb(225, 210, 234))
+                }
+                isClickable = true
+                isFocusable = true
                 setOnClickListener { action() }
             }
-        controls.addView(controlButton("Sebelumnya") { playAdjacentTrack(-1) })
-        controls.addView(controlButton(if (musicPlayer?.isPlaying == true) "Jeda" else "Putar") {
+        controls.addView(musicControl("⏮", "Lagu sebelumnya") { playAdjacentTrack(-1) },
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
+        controls.addView(musicControl(if (MusicPlaybackService.isPlaying) "Ⅱ" else "▶", "Putar atau jeda", true) {
             toggleMusicPlayback()
-        })
-        controls.addView(controlButton("Berikutnya") { playAdjacentTrack(1) })
+        }, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginEnd = dp(10) })
+        controls.addView(musicControl("■", "Hentikan musik") {
+            stopCustomMusic()
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) })
+        controls.addView(musicControl("⏭", "Lagu berikutnya") { playAdjacentTrack(1) },
+            LinearLayout.LayoutParams(dp(44), dp(44)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, -2))
 
         val addButton = Button(this).apply {
@@ -829,12 +844,62 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun serviceIntent(action: String, file: File? = null) {
+        val intent = Intent(this, MusicPlaybackService::class.java).setAction(action)
+        file?.let { intent.putExtra(MusicPlaybackService.EXTRA_PATH, it.absolutePath) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+        else startService(intent)
+    }
+
     private fun playTrack(file: File) {
+        try {
+            musicPlayer?.let { if (musicPrepared && it.isPlaying) it.pause() }
+            currentTrackIndex = localTracks().indexOf(file)
+            activeTrackLabel?.text = file.nameWithoutExtension
+            serviceIntent(MusicPlaybackService.ACTION_PLAY, file)
+            activeSeekBar?.progress = 0
+        } catch (_: Exception) {
+            AlertDialog.Builder(this)
+                .setTitle("Tidak dapat memutar lagu")
+                .setMessage("File audio mungkin tidak didukung oleh perangkat.")
+                .setPositiveButton("Oke", null)
+                .show()
+        }
+    }
+
+    private fun toggleMusicPlayback() {
+        if (!MusicPlaybackService.isActive) {
+            localTracks().firstOrNull()?.let { playTrack(it) }
+        } else {
+            serviceIntent(MusicPlaybackService.ACTION_TOGGLE)
+            if (!MusicPlaybackService.isPlaying) {
+                musicPlayer?.let { if (musicPrepared && it.isPlaying) it.pause() }
+            }
+        }
+    }
+
+    private fun stopCustomMusic() {
+        serviceIntent(MusicPlaybackService.ACTION_STOP)
+        if (activityVisible) startBackgroundMusicIfNeeded()
+    }
+
+    private fun playAdjacentTrack(direction: Int) {
+        val tracks = localTracks()
+        if (tracks.isEmpty()) return
+        val currentPath = MusicPlaybackService.currentTrackPath
+        val current = tracks.indexOfFirst { it.absolutePath == currentPath }
+        val next = if (current < 0) 0 else (current + direction + tracks.size) % tracks.size
+        playTrack(tracks[next])
+    }
+
+    private fun currentTrackName(): String? =
+        MusicPlaybackService.currentTrackPath?.let { File(it).nameWithoutExtension }
+
+    private fun prepareBackgroundMusic() {
+        val trackUrl = "https://free-music.casper.tw/audio/bgm-000819.e68d982c.mp3?download=1"
         try {
             musicPlayer?.release()
             musicPrepared = false
-            currentTrackIndex = localTracks().indexOf(file)
-            activeTrackLabel?.text = file.nameWithoutExtension
             musicPlayer = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -842,46 +907,42 @@ class MainActivity : Activity() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setDataSource(file.absolutePath)
+                isLooping = true
+                setVolume(0.72f, 0.72f)
+                setDataSource(trackUrl)
                 setOnPreparedListener { player ->
                     musicPrepared = true
-                    player.start()
-                    activeSeekBar?.max = player.duration.coerceAtLeast(1)
-                    activeTrackLabel?.text = file.nameWithoutExtension
+                    if (activityVisible && !MusicPlaybackService.isActive) player.start()
                 }
-                setOnCompletionListener { playAdjacentTrack(1) }
+                setOnErrorListener { player, _, _ ->
+                    musicPrepared = false
+                    player.release()
+                    if (musicPlayer === player) musicPlayer = null
+                    true
+                }
                 prepareAsync()
             }
         } catch (_: Exception) {
             musicPlayer?.release()
             musicPlayer = null
             musicPrepared = false
-            AlertDialog.Builder(this)
-                .setTitle("Tidak dapat memutar lagu")
-                .setMessage("Format file mungkin tidak didukung oleh perangkat.")
-                .setPositiveButton("Oke", null)
-                .show()
         }
     }
 
-    private fun toggleMusicPlayback() {
-        val player = musicPlayer
-        if (player == null || !musicPrepared) {
-            localTracks().firstOrNull()?.let { playTrack(it) }
-            return
+    private fun startBackgroundMusicIfNeeded() {
+        if (!MusicPlaybackService.isActive && musicPrepared) {
+            try { musicPlayer?.start() } catch (_: Exception) { }
         }
-        if (player.isPlaying) player.pause() else player.start()
     }
 
-    private fun playAdjacentTrack(direction: Int) {
-        val tracks = localTracks()
-        if (tracks.isEmpty()) return
-        val next = if (currentTrackIndex < 0) 0 else
-            (currentTrackIndex + direction + tracks.size) % tracks.size
-        playTrack(tracks[next])
+    override fun onStart() {
+        super.onStart()
+        activityVisible = true
+        startBackgroundMusicIfNeeded()
     }
 
     override fun onStop() {
+        activityVisible = false
         musicPlayer?.let { player ->
             if (musicPrepared && player.isPlaying) player.pause()
         }
