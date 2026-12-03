@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         }
 
         val heading = TextView(this).apply {
-            text = "Pilih Gaya Kamu\nHari Ini"
+            text = "Pilih Mood Bebep\nHari Ini"
             textSize = 30f
             typeface = Typeface.create("serif", Typeface.NORMAL)
             setTextColor(Color.rgb(55, 43, 48))
