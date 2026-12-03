@@ -140,12 +140,15 @@ class MainActivity : Activity() {
         }
 
         val heading = ImageView(this).apply {
-            setImageDrawable(android.graphics.drawable.Drawable.createFromStream(
-                assets.open("pilih_mood_bebep.png"), null
-            ))
+            val headingBitmap = assets.open("pilih_mood_bebep.png").use { input ->
+                android.graphics.BitmapFactory.decodeStream(input)
+            }
+            setImageBitmap(headingBitmap)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pilih Mood Bebep Hari Ini"
             adjustViewBounds = true
+            setBackgroundColor(Color.TRANSPARENT)
+            visibility = View.VISIBLE
         }
         root.addView(heading, LinearLayout.LayoutParams(-1, dp(112)).apply {
             marginStart = dp(8)
