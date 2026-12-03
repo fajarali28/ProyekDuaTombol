@@ -2,6 +2,7 @@ package com.fajarali.proyekduatombol
 
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -10,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
@@ -96,6 +98,38 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
                 }
+                var pressAnimator: ValueAnimator? = null
+                setOnTouchListener { touchedView, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            pressAnimator?.cancel()
+                            pressAnimator = ValueAnimator.ofFloat(1f, 1.10f).apply {
+                                duration = 120L
+                                interpolator = AccelerateDecelerateInterpolator()
+                                addUpdateListener { animator ->
+                                    val pressScale = animator.animatedValue as Float
+                                    touchedView.scaleX = pulseScale * pressScale
+                                    touchedView.scaleY = pulseScale * pressScale
+                                }
+                                start()
+                            }
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            pressAnimator?.cancel()
+                            pressAnimator = ValueAnimator.ofFloat(1.10f, 1f).apply {
+                                duration = 140L
+                                interpolator = AccelerateDecelerateInterpolator()
+                                addUpdateListener { animator ->
+                                    val pressScale = animator.animatedValue as Float
+                                    touchedView.scaleX = pulseScale * pressScale
+                                    touchedView.scaleY = pulseScale * pressScale
+                                }
+                                start()
+                            }
+                        }
+                    }
+                    false
+                }
             }
 
         val left = makeChoice(
@@ -126,19 +160,23 @@ class MainActivity : Activity() {
         prepareBackgroundMusic()
     }
 
-    private fun startPulseAnimation(view: View, delay: Long) {
-        val scaleX = ObjectAnimator.ofFloat(view, View.SCALE_X, 1f, 1.055f, 1f)
-        val scaleY = ObjectAnimator.ofFloat(view, View.SCALE_Y, 1f, 1.055f, 1f)
+    private var pulseScale = 1f
 
-        AnimatorSet().apply {
-            playTogether(scaleX, scaleY)
+    private fun startPulseAnimation(view: View, delay: Long) {
+        ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1800L
             startDelay = delay
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
             interpolator = AccelerateDecelerateInterpolator()
-            // The values themselves return to 1f, so the pulse repeats smoothly.
-            addListener(object : android.animation.AnimatorListenerAdapter() {})
-            scaleX.repeatCount = ObjectAnimator.INFINITE
-            scaleY.repeatCount = ObjectAnimator.INFINITE
+            addUpdateListener { animator ->
+                val progress = animator.animatedValue as Float
+                pulseScale = 1f + (0.055f * progress)
+                // Keep each button's pulse independent while preserving its own press scale.
+                val pressScale = if (view.isPressed) 1.10f else 1f
+                view.scaleX = pulseScale * pressScale
+                view.scaleY = pulseScale * pressScale
+            }
             start()
         }
     }
