@@ -132,7 +132,7 @@ class MainActivity : Activity() {
         }
 
         val heading = TextView(this).apply {
-            text = "Pilih Mood Bebep\\nHari Ini"
+            text = "Pilih Mood Bebep\nHari Ini"
             textSize = 30f
             typeface = Typeface.create("serif", Typeface.NORMAL)
             setTextColor(Color.rgb(55, 43, 48))
@@ -179,7 +179,7 @@ class MainActivity : Activity() {
                 tag = ButtonScaleState()
                 isClickable = true
                 isFocusable = true
-                contentDescription = label.replace("\\n", " ")
+                contentDescription = label.replace("\n", " ")
             }
 
             val iconView = MoodIconView(iconKind, iconColor)
@@ -187,7 +187,7 @@ class MainActivity : Activity() {
 
             val labelView = TextView(this).apply {
                 text = label
-                textSize = if (label.contains("\\n")) 14.5f else 16f
+                textSize = if (label.contains("\n")) 14.5f else 16f
                 typeface = buttonTypeface
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -237,7 +237,7 @@ class MainActivity : Activity() {
         }
 
         val left = makeChoice(
-            "TIDAK SAYANG\\nMAS",
+            "TIDAK SAYANG\nMAS",
             Color.rgb(215, 125, 151),
             IconKind.CLOUD,
             Color.rgb(255, 224, 235)
