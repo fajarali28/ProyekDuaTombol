@@ -70,13 +70,17 @@ class MainActivity : Activity() {
                 close()
             }
             canvas.drawPath(cloud, paint)
-            canvas.drawCircle(18f, 23f, 1.1f, paint)
-            canvas.drawCircle(30f, 23f, 1.1f, paint)
-            val smile = Path().apply {
-                moveTo(20f, 27f)
-                cubicTo(22f, 30f, 26f, 30f, 28f, 27f)
+
+            val lightning = Path().apply {
+                moveTo(27f, 17f)
+                lineTo(19f, 27f)
+                lineTo(25f, 27f)
+                lineTo(21f, 36f)
+                lineTo(32f, 23f)
+                lineTo(26f, 23f)
+                close()
             }
-            canvas.drawPath(smile, paint)
+            canvas.drawPath(lightning, paint)
         }
 
         private fun drawHeart(canvas: Canvas) {
@@ -296,7 +300,7 @@ class MainActivity : Activity() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setVolume(0.75f, 0.75f)
+                setVolume(1.0f, 1.0f)
                 setDataSource(trackUrl)
                 setOnPreparedListener { player ->
                     musicPrepared = true
