@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -138,24 +139,15 @@ class MainActivity : Activity() {
             )
         }
 
-        val heading = TextView(this).apply {
-            text = "Pilih Mood Bebep\nHari Ini"
-            textSize = 29f
-            typeface = Typeface.create("casual", Typeface.NORMAL)
-            setTextColor(Color.rgb(119, 65, 139))
-            gravity = Gravity.CENTER
-            setLineSpacing(dp(1).toFloat(), 1f)
-            setPadding(dp(26), dp(13), dp(26), dp(13))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(255, 218, 235), Color.rgb(231, 211, 250), Color.rgb(255, 225, 239))
-            ).apply {
-                cornerRadius = dp(48).toFloat()
-                setStroke(dp(1), Color.argb(125, 255, 255, 255))
-            }
-            elevation = dp(3).toFloat()
+        val heading = ImageView(this).apply {
+            setImageDrawable(android.graphics.drawable.Drawable.createFromStream(
+                assets.open("pilih_mood_bebep.png"), null
+            ))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Pilih Mood Bebep Hari Ini"
+            adjustViewBounds = true
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, -2).apply {
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(112)).apply {
             marginStart = dp(8)
             marginEnd = dp(8)
         })
