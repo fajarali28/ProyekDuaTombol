@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "version-23-menu-dropdown" ]
   workflow_dispatch:
 
 jobs:
