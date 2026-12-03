@@ -211,7 +211,7 @@ class MainActivity : Activity() {
                 includeFontPadding = false
                 setLineSpacing(dp(1).toFloat(), 1f)
                 letterSpacing = 0.015f
-                setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Color.argb(85, Color.BLACK, Color.BLACK, Color.BLACK))
+                setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Color.argb(85, 40, 25, 35))
             }
             button.addView(labelView, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(5)
