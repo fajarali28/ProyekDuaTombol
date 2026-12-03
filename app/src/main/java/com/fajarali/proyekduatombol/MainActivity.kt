@@ -680,7 +680,15 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val code = input.text.toString().trim()
-                val used = deleteAuthPrefs.getStringSet("used_codes", emptySet()) ?: emptySet()
+                val currentStarted = deleteAuthPrefs.getLong("request_started", 0L)
+                if (System.currentTimeMillis() - currentStarted > 10 * 60 * 1000L) {
+                    deleteAuthPrefs.edit().remove("pending_request").apply()
+                    dialog.dismiss()
+                    AlertDialog.Builder(this).setMessage("Kode kedaluwarsa. Buat permintaan WhatsApp baru.")
+                        .setPositiveButton("Mengerti", null).show()
+                    return@setOnClickListener
+                }
+                val used = (deleteAuthPrefs.getStringSet("used_codes", emptySet()) ?: emptySet()).toMutableSet()
                 val attempts = deleteAuthPrefs.getInt("attempts", 0)
                 if (attempts >= 5) {
                     deleteAuthPrefs.edit().remove("pending_request").apply()
