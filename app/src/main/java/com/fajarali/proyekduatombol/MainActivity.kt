@@ -3,6 +3,8 @@ package com.fajarali.proyekduatombol
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -12,6 +14,8 @@ import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
@@ -20,6 +24,9 @@ import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -35,6 +42,26 @@ class MainActivity : Activity() {
     private var musicPlayer: MediaPlayer? = null
     private var musicPrepared = false
     private var activityVisible = false
+    private var currentTrackIndex = -1
+    private var musicDialog: AlertDialog? = null
+    private val musicHandler = Handler(Looper.getMainLooper())
+    private val musicFolder by lazy { File(filesDir, "music").apply { mkdirs() } }
+    private val musicPrefs by lazy { getSharedPreferences("local_music_library", MODE_PRIVATE) }
+    private val seekUpdater = object : Runnable {
+        override fun run() {
+            val player = musicPlayer
+            val seek = activeSeekBar
+            if (player != null && musicPrepared && seek != null) {
+                try {
+                    if (player.isPlaying) seek.progress = player.currentPosition
+                    seek.max = player.duration.coerceAtLeast(1)
+                } catch (_: Exception) { }
+            }
+            musicHandler.postDelayed(this, 500L)
+        }
+    }
+    private var activeSeekBar: SeekBar? = null
+    private var activeTrackLabel: TextView? = null
 
     private val historyPrefs by lazy {
         getSharedPreferences("mood_history_store", MODE_PRIVATE)
@@ -207,8 +234,28 @@ class MainActivity : Activity() {
             )
         }
 
-        // Ruang atas dipertahankan agar komposisi judul versi #23 tetap lega.
-        root.addView(View(this), LinearLayout.LayoutParams(-1, dp(48)))
+        // Tombol musik di pojok kanan atas.
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        val musicButton = TextView(this).apply {
+            text = "♫"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(111, 72, 143))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(244, 232, 250))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(224, 202, 239))
+            }
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Buka pemutar musik"
+            setOnClickListener { showMusicPlayerDialog() }
+        }
+        topBar.addView(musicButton, LinearLayout.LayoutParams(dp(44), dp(44)))
+        root.addView(topBar, LinearLayout.LayoutParams(-1, dp(48)))
 
         fun showAppMenu() {
             val menuContent = LinearLayout(this).apply {
@@ -509,7 +556,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        prepareBackgroundMusic()
+        musicHandler.post(seekUpdater)
     }
 
     private fun recordMoodChoice(choice: String) {
@@ -593,11 +640,200 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun prepareBackgroundMusic() {
-        val trackUrl =
-            "https://free-music.casper.tw/audio/bgm-000819.e68d982c.mp3?download=1"
+    private fun localTracks(): List<File> =
+        musicFolder.listFiles()?.filter { it.isFile && it.extension.lowercase(Locale.ROOT) in setOf("mp3", "m4a", "aac", "ogg", "wav", "flac") }
+            ?.sortedBy { it.name.lowercase(Locale.ROOT) } ?: emptyList()
 
+    private fun showMusicPlayerDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(12))
+            background = roundedBackground(Color.rgb(255, 249, 253), dp(22).toFloat())
+        }
+        val heading = TextView(this).apply {
+            text = "Pemutar Musik"
+            textSize = 20f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(84, 50, 112))
+            gravity = Gravity.CENTER
+        }
+        panel.addView(heading, LinearLayout.LayoutParams(-1, -2))
+        val subheading = TextView(this).apply {
+            text = "Musik dari koleksi di perangkat"
+            textSize = 12f
+            setTextColor(Color.rgb(137, 119, 143))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(12))
+        }
+        panel.addView(subheading, LinearLayout.LayoutParams(-1, -2))
+
+        val nowPlaying = TextView(this).apply {
+            text = currentTrackName() ?: "Belum ada lagu dipilih"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(112, 75, 139))
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(12), dp(8), dp(8))
+        }
+        activeTrackLabel = nowPlaying
+        panel.addView(nowPlaying, LinearLayout.LayoutParams(-1, -2))
+
+        val seek = SeekBar(this).apply {
+            max = musicPlayer?.duration?.coerceAtLeast(1) ?: 1
+            progress = if (musicPrepared) musicPlayer?.currentPosition ?: 0 else 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(137, 91, 169))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(137, 91, 169))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser && musicPrepared) musicPlayer?.seekTo(progress)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        }
+        activeSeekBar = seek
+        panel.addView(seek, LinearLayout.LayoutParams(-1, -2))
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun controlButton(label: String, action: () -> Unit): Button =
+            Button(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(Color.rgb(104, 69, 131))
+                setOnClickListener { action() }
+            }
+        controls.addView(controlButton("Sebelumnya") { playAdjacentTrack(-1) })
+        controls.addView(controlButton(if (musicPlayer?.isPlaying == true) "Jeda" else "Putar") {
+            toggleMusicPlayback()
+        })
+        controls.addView(controlButton("Berikutnya") { playAdjacentTrack(1) })
+        panel.addView(controls, LinearLayout.LayoutParams(-1, -2))
+
+        val addButton = Button(this).apply {
+            text = "＋ Tambahkan musik dari HP"
+            setTextColor(Color.rgb(255, 255, 255))
+            background = roundedBackground(Color.rgb(130, 88, 158), dp(16).toFloat())
+            setOnClickListener { openAudioPicker() }
+        }
+        panel.addView(addButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(8)
+        })
+
+        val listTitle = TextView(this).apply {
+            text = "Daftar musik"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(91, 67, 105))
+            setPadding(0, dp(14), 0, dp(6))
+        }
+        panel.addView(listTitle)
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val tracks = localTracks()
+        if (tracks.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "Belum ada lagu. Tambahkan file MP3 atau audio dari penyimpanan HP."
+                textSize = 12f
+                setTextColor(Color.rgb(137, 119, 143))
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+            }
+            listContainer.addView(empty)
+        } else {
+            tracks.forEachIndexed { index, file ->
+                val trackRow = TextView(this).apply {
+                    text = (if (index == currentTrackIndex) "♫  " else "♪  ") + file.nameWithoutExtension
+                    textSize = 13f
+                    setTextColor(Color.rgb(99, 70, 119))
+                    setPadding(dp(10), dp(12), dp(10), dp(12))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { playTrack(file) }
+                }
+                listContainer.addView(trackRow)
+                if (index < tracks.lastIndex) {
+                    listContainer.addView(View(this).apply {
+                        setBackgroundColor(Color.rgb(239, 229, 242))
+                    }, LinearLayout.LayoutParams(-1, dp(1)))
+                }
+            }
+        }
+        val scroll = ScrollView(this).apply {
+            addView(listContainer)
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, dp(150)))
+
+        musicDialog = AlertDialog.Builder(this)
+            .setView(panel)
+            .setPositiveButton("Selesai", null)
+            .create()
+        musicDialog?.setOnDismissListener {
+            activeSeekBar = null
+            activeTrackLabel = null
+        }
+        musicDialog?.show()
+    }
+
+    private fun currentTrackName(): String? =
+        localTracks().getOrNull(currentTrackIndex)?.nameWithoutExtension
+
+    private fun openAudioPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        startActivityForResult(intent, 7402)
+    }
+
+    @Deprecated("Deprecated in Android API; retained for compatibility with the project's Activity structure")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7402 || resultCode != RESULT_OK || data == null) return
+        val selectedUris = mutableListOf<Uri>()
+        data.clipData?.let { clip ->
+            for (index in 0 until clip.itemCount) selectedUris.add(clip.getItemAt(index).uri)
+        } ?: data.data?.let { selectedUris.add(it) }
+
+        var imported = 0
+        selectedUris.forEach { uri ->
+            try {
+                val displayName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val column = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+                } ?: "Musik_${System.currentTimeMillis()}.mp3"
+                val safeName = displayName.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                val target = File(musicFolder, safeName)
+                val uniqueTarget = if (target.exists()) File(musicFolder, "${System.currentTimeMillis()}_$safeName") else target
+                contentResolver.openInputStream(uri)?.use { input ->
+                    uniqueTarget.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (uniqueTarget.exists() && uniqueTarget.length() > 0L) imported++
+            } catch (_: Exception) { }
+        }
+        if (imported > 0) {
+            showMusicPlayerDialog()
+            AlertDialog.Builder(this)
+                .setTitle("Musik ditambahkan")
+                .setMessage("$imported file audio berhasil disalin ke koleksi aplikasi.")
+                .setPositiveButton("Oke", null)
+                .show()
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle("Belum berhasil")
+                .setMessage("File audio tidak dapat diimpor. Coba pilih file MP3 atau audio lain yang didukung.")
+                .setPositiveButton("Oke", null)
+                .show()
+        }
+    }
+
+    private fun playTrack(file: File) {
         try {
+            musicPlayer?.release()
+            musicPrepared = false
+            currentTrackIndex = localTracks().indexOf(file)
+            activeTrackLabel?.text = file.nameWithoutExtension
             musicPlayer = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -605,45 +841,54 @@ class MainActivity : Activity() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setVolume(1.0f, 1.0f)
-                setDataSource(trackUrl)
+                setDataSource(file.absolutePath)
                 setOnPreparedListener { player ->
                     musicPrepared = true
-                    player.isLooping = true
-                    if (activityVisible) player.start()
+                    player.start()
+                    activeSeekBar?.max = player.duration.coerceAtLeast(1)
+                    activeTrackLabel?.text = file.nameWithoutExtension
                 }
-                setOnErrorListener { player, _, _ ->
-                    musicPrepared = false
-                    player.release()
-                    if (musicPlayer === player) musicPlayer = null
-                    true
-                }
+                setOnCompletionListener { playAdjacentTrack(1) }
                 prepareAsync()
             }
         } catch (_: Exception) {
             musicPlayer?.release()
             musicPlayer = null
             musicPrepared = false
+            AlertDialog.Builder(this)
+                .setTitle("Tidak dapat memutar lagu")
+                .setMessage("Format file mungkin tidak didukung oleh perangkat.")
+                .setPositiveButton("Oke", null)
+                .show()
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        activityVisible = true
-        if (musicPrepared) musicPlayer?.start()
+    private fun toggleMusicPlayback() {
+        val player = musicPlayer
+        if (player == null || !musicPrepared) {
+            localTracks().firstOrNull()?.let { playTrack(it) }
+            return
+        }
+        if (player.isPlaying) player.pause() else player.start()
+    }
+
+    private fun playAdjacentTrack(direction: Int) {
+        val tracks = localTracks()
+        if (tracks.isEmpty()) return
+        val next = if (currentTrackIndex < 0) 0 else
+            (currentTrackIndex + direction + tracks.size) % tracks.size
+        playTrack(tracks[next])
     }
 
     override fun onStop() {
-        activityVisible = false
-        if (musicPrepared) {
-            musicPlayer?.let { player ->
-                if (player.isPlaying) player.pause()
-            }
+        musicPlayer?.let { player ->
+            if (musicPrepared && player.isPlaying) player.pause()
         }
         super.onStop()
     }
 
     override fun onDestroy() {
+        musicHandler.removeCallbacks(seekUpdater)
         musicPlayer?.release()
         musicPlayer = null
         musicPrepared = false
