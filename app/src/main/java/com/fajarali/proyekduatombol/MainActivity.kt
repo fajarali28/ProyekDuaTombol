@@ -16,12 +16,18 @@ import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
     private data class ButtonScaleState(var pulseScale: Float = 1f, var pressScale: Float = 1f)
@@ -29,6 +35,11 @@ class MainActivity : Activity() {
     private var musicPlayer: MediaPlayer? = null
     private var musicPrepared = false
     private var activityVisible = false
+
+    private val historyPrefs by lazy {
+        getSharedPreferences("mood_history_store", MODE_PRIVATE)
+    }
+    private val historyKey = "mood_choices"
 
     private fun roundedBackground(color: Int, radius: Float): GradientDrawable =
         GradientDrawable().apply {
@@ -185,7 +196,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             clipChildren = false
             clipToPadding = false
-            setPadding(dp(20), dp(48), dp(20), dp(28))
+            setPadding(dp(20), dp(48), dp(20), dp(6))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(
@@ -388,6 +399,7 @@ class MainActivity : Activity() {
                 false
             }
             button.setOnClickListener {
+                recordMoodChoice(label.replace("\n", " "))
                 pressAnimator?.cancel()
                 pressAnimator = ValueAnimator.ofFloat(1f, 1.045f, 1f).apply {
                     duration = 320L
@@ -430,8 +442,10 @@ class MainActivity : Activity() {
         startPulseAnimation(left, 0L)
         startPulseAnimation(right, 350L)
 
+        // Ruang fleksibel mendorong navigasi ke dasar layar di berbagai ukuran HP.
+        root.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
+
         // Navigasi bawah: Beranda, Riwayat, Favorit, dan Lainnya.
-        root.addView(View(this), LinearLayout.LayoutParams(-1, dp(14)))
         val bottomNav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -477,11 +491,7 @@ class MainActivity : Activity() {
                 .show()
         }
         addNavItem("Riwayat", NavKind.HISTORY) {
-            AlertDialog.Builder(this)
-                .setTitle("Riwayat")
-                .setMessage("Riwayat pilihan akan tampil di sini setelah fitur penyimpanan riwayat diaktifkan.")
-                .setPositiveButton("Mengerti", null)
-                .show()
+            showMoodHistory()
         }
         addNavItem("Favorit", NavKind.FAVORITE) {
             AlertDialog.Builder(this)
@@ -493,10 +503,76 @@ class MainActivity : Activity() {
         addNavItem("Lainnya", NavKind.MORE) { showAppMenu() }
 
         root.addView(bottomNav, LinearLayout.LayoutParams(-1, dp(68)))
-        root.setPadding(dp(20), dp(48), dp(20), dp(14))
 
-        setContentView(root)
+        // Isi layar penuh; spacer berbobot menjaga bottom navigation tetap di bawah.
+        setContentView(root, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
         prepareBackgroundMusic()
+    }
+
+    private fun recordMoodChoice(choice: String) {
+        val entries = try {
+            JSONArray(historyPrefs.getString(historyKey, "[]") ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+
+        val updated = JSONArray()
+        updated.put(JSONObject().apply {
+            put("choice", choice)
+            put("timestamp", System.currentTimeMillis())
+        })
+        for (index in 0 until minOf(entries.length(), 49)) {
+            updated.put(entries.getJSONObject(index))
+        }
+        historyPrefs.edit().putString(historyKey, updated.toString()).apply()
+    }
+
+    private fun showMoodHistory() {
+        val entries = try {
+            JSONArray(historyPrefs.getString(historyKey, "[]") ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+
+        if (entries.length() == 0) {
+            AlertDialog.Builder(this)
+                .setTitle("Riwayat Pilihan")
+                .setMessage("Belum ada riwayat. Pilihanmu akan tersimpan otomatis setiap kali salah satu tombol utama ditekan.")
+                .setPositiveButton("Mengerti", null)
+                .show()
+            return
+        }
+
+        val dateFormat = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+        val lines = (0 until entries.length()).mapNotNull { index ->
+            try {
+                val entry = entries.getJSONObject(index)
+                val choice = entry.optString("choice", "Pilihan")
+                val timestamp = entry.optLong("timestamp", 0L)
+                "• $choice\n  ${dateFormat.format(Date(timestamp))}"
+            } catch (_: Exception) {
+                null
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Riwayat Pilihan (${entries.length()})")
+            .setMessage(lines.joinToString("\n\n"))
+            .setNegativeButton("Hapus Riwayat") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Hapus semua riwayat?")
+                    .setMessage("Data riwayat yang tersimpan di HP ini akan dihapus.")
+                    .setNegativeButton("Batal", null)
+                    .setPositiveButton("Hapus") { _, _ ->
+                        historyPrefs.edit().remove(historyKey).apply()
+                        showMoodHistory()
+                    }
+                    .show()
+            }
+            .setPositiveButton("Tutup", null)
+            .show()
     }
 
     private fun startPulseAnimation(view: View, delay: Long) {
