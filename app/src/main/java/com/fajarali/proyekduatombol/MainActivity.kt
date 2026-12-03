@@ -1036,7 +1036,7 @@ class MainActivity : Activity() {
                                             showMusicPlayerDialog()
                                         } else {
                                             text = "Coba lagi"
-                                            AlertDialog.Builder(this).setMessage("Lagu gagal diunduh: " + failure)
+                                            AlertDialog.Builder(this@MainActivity).setMessage("Lagu gagal diunduh: " + failure)
                                                 .setPositiveButton("Oke", null).show()
                                         }
                                     }
