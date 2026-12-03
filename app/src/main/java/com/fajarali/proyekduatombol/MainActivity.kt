@@ -16,7 +16,6 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 class MainActivity : Activity() {
     private data class ButtonScaleState(var pulseScale: Float = 1f, var pressScale: Float = 1f)
@@ -85,7 +84,7 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(12), dp(8), dp(12))
         }
 
-        fun makeChoice(label: String, color: Int, message: String): TextView =
+        fun makeChoice(label: String, color: Int): TextView =
             TextView(this).apply {
                 text = label
                 textSize = 16f
@@ -98,9 +97,6 @@ class MainActivity : Activity() {
                 tag = ButtonScaleState()
                 isClickable = true
                 isFocusable = true
-                setOnClickListener {
-                    Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
-                }
                 var pressAnimator: ValueAnimator? = null
                 setOnTouchListener { touchedView, event ->
                     when (event.actionMasked) {
@@ -139,13 +135,11 @@ class MainActivity : Activity() {
 
         val left = makeChoice(
             "TIDAK SAYANG\nMAS",
-            Color.rgb(215, 125, 151),
-            "Kamu memilih: TIDAK SAYANG MAS"
+            Color.rgb(215, 125, 151)
         )
         val right = makeChoice(
             "SAYANG MAS",
-            Color.rgb(169, 139, 201),
-            "Kamu memilih: SAYANG MAS"
+            Color.rgb(169, 139, 201)
         )
 
         buttons.addView(left, LinearLayout.LayoutParams(0, dp(148), 1f).apply {
