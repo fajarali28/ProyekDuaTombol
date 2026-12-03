@@ -115,6 +115,61 @@ class MainActivity : Activity() {
         }
     }
 
+    private enum class NavKind { HOME, HISTORY, FAVORITE, MORE }
+
+    private inner class NavIconView(
+        private val kind: NavKind,
+        private val tint: Int
+    ) : View(this@MainActivity) {
+        private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tint
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val s = minOf(width, height).toFloat() / 24f
+            val save = canvas.save()
+            canvas.translate((width - 24f * s) / 2f, (height - 24f * s) / 2f)
+            canvas.scale(s, s)
+            when (kind) {
+                NavKind.HOME -> {
+                    val roof = Path().apply {
+                        moveTo(3f, 11f); lineTo(12f, 3f); lineTo(21f, 11f)
+                    }
+                    canvas.drawPath(roof, iconPaint)
+                    canvas.drawRoundRect(5f, 10f, 19f, 21f, 2f, 2f, iconPaint)
+                    canvas.drawLine(10f, 21f, 10f, 15f, iconPaint)
+                    canvas.drawLine(14f, 21f, 14f, 15f, iconPaint)
+                }
+                NavKind.HISTORY -> {
+                    canvas.drawCircle(12f, 12f, 9f, iconPaint)
+                    canvas.drawLine(12f, 6f, 12f, 12f, iconPaint)
+                    canvas.drawLine(12f, 12f, 16f, 14f, iconPaint)
+                }
+                NavKind.FAVORITE -> {
+                    val heart = Path().apply {
+                        moveTo(12f, 21f)
+                        cubicTo(10f, 19f, 3f, 14f, 3f, 9f)
+                        cubicTo(3f, 3f, 10f, 2f, 12f, 8f)
+                        cubicTo(14f, 2f, 21f, 3f, 21f, 9f)
+                        cubicTo(21f, 14f, 14f, 19f, 12f, 21f)
+                    }
+                    canvas.drawPath(heart, iconPaint)
+                }
+                NavKind.MORE -> {
+                    canvas.drawCircle(5f, 12f, 1.3f, iconPaint)
+                    canvas.drawCircle(12f, 12f, 1.3f, iconPaint)
+                    canvas.drawCircle(19f, 12f, 1.3f, iconPaint)
+                }
+            }
+            canvas.restoreToCount(save)
+        }
+    }
+
     private enum class IconKind { CLOUD, HEART }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,44 +196,8 @@ class MainActivity : Activity() {
             )
         }
 
-        // Tombol menu modern (tiga garis) dengan dropdown informasi aplikasi.
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            clipChildren = false
-            clipToPadding = false
-        }
-        val menuButton = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(244, 232, 250))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.rgb(224, 202, 239))
-            }
-            elevation = dp(3).toFloat()
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Buka menu informasi"
-        }
-        val menuIcon = object : View(this) {
-            private val menuPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(84, 32, 128)
-                strokeWidth = dp(2).toFloat()
-                strokeCap = Paint.Cap.ROUND
-            }
-            override fun onDraw(canvas: Canvas) {
-                super.onDraw(canvas)
-                val centerY = height / 2f
-                val startX = width * 0.22f
-                val endX = width * 0.78f
-                canvas.drawLine(startX, centerY - dp(7), endX, centerY - dp(7), menuPaint)
-                canvas.drawLine(startX + dp(5), centerY, endX - dp(5), centerY, menuPaint)
-                canvas.drawLine(startX, centerY + dp(7), endX, centerY + dp(7), menuPaint)
-            }
-        }
-        menuButton.addView(menuIcon, LinearLayout.LayoutParams(dp(42), dp(42)))
-        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(46), dp(46)))
-        root.addView(topBar, LinearLayout.LayoutParams(-1, dp(48)))
+        // Ruang atas dipertahankan agar komposisi judul versi #23 tetap lega.
+        root.addView(View(this), LinearLayout.LayoutParams(-1, dp(48)))
 
         fun showAppMenu() {
             val menuContent = LinearLayout(this).apply {
@@ -231,10 +250,8 @@ class MainActivity : Activity() {
                     menuContent.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
                 }
             }
-            popup.showAsDropDown(menuButton, menuButton.width - dp(224), dp(4))
+            popup.showAtLocation(root, Gravity.TOP or Gravity.END, dp(20), dp(70))
         }
-        menuButton.setOnClickListener { showAppMenu() }
-
         val heading = ImageView(this).apply {
             val headingBitmap = assets.open("pilih_mood_bebep.png").use { input ->
                 android.graphics.BitmapFactory.decodeStream(input)
@@ -412,6 +429,71 @@ class MainActivity : Activity() {
 
         startPulseAnimation(left, 0L)
         startPulseAnimation(right, 350L)
+
+        // Navigasi bawah: Beranda, Riwayat, Favorit, dan Lainnya.
+        root.addView(View(this), LinearLayout.LayoutParams(-1, dp(14)))
+        val bottomNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.argb(242, 255, 252, 250))
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(235, 220, 239))
+            }
+            elevation = dp(5).toFloat()
+            setPadding(dp(5), dp(8), dp(5), dp(8))
+        }
+
+        fun addNavItem(label: String, kind: NavKind, selected: Boolean = false, action: () -> Unit) {
+            val tint = if (selected) Color.rgb(119, 75, 150) else Color.rgb(166, 148, 171)
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                contentDescription = label
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                setOnClickListener { action() }
+            }
+            item.addView(NavIconView(kind, tint), LinearLayout.LayoutParams(dp(24), dp(24)))
+            val caption = TextView(this).apply {
+                text = label
+                textSize = 10.5f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(tint)
+                setPadding(0, dp(3), 0, 0)
+                includeFontPadding = false
+            }
+            item.addView(caption, LinearLayout.LayoutParams(-1, -2))
+            bottomNav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+
+        addNavItem("Beranda", NavKind.HOME, true) {
+            AlertDialog.Builder(this)
+                .setTitle("Beranda")
+                .setMessage("Kamu sedang berada di halaman utama.")
+                .setPositiveButton("Tutup", null)
+                .show()
+        }
+        addNavItem("Riwayat", NavKind.HISTORY) {
+            AlertDialog.Builder(this)
+                .setTitle("Riwayat")
+                .setMessage("Riwayat pilihan akan tampil di sini setelah fitur penyimpanan riwayat diaktifkan.")
+                .setPositiveButton("Mengerti", null)
+                .show()
+        }
+        addNavItem("Favorit", NavKind.FAVORITE) {
+            AlertDialog.Builder(this)
+                .setTitle("Favorit")
+                .setMessage("Pilihan favorit yang kamu simpan nantinya akan tampil di sini.")
+                .setPositiveButton("Mengerti", null)
+                .show()
+        }
+        addNavItem("Lainnya", NavKind.MORE) { showAppMenu() }
+
+        root.addView(bottomNav, LinearLayout.LayoutParams(-1, dp(68)))
+        root.setPadding(dp(20), dp(48), dp(20), dp(14))
 
         setContentView(root)
         prepareBackgroundMusic()
