@@ -1,7 +1,38 @@
 {
   "version": 1,
   "updated_at": "2026-12-04",
-  "tracks": [],
+  "tracks": [
+    {
+      "title": "Hanya UntukMu",
+      "artist": "Unknown",
+      "filename": "Hanya-UntukMu.mp3",
+      "url": "https://github.com/user-attachments/files/35828673/Hanya-UntukMu.mp3"
+    },
+    {
+      "title": "Sumpah Mati",
+      "artist": "Celyna Grace & Andi Rianto",
+      "filename": "Sumpah-Mati.mp3",
+      "url": "https://github.com/user-attachments/files/35828671/Sumpah-Mati.mp3"
+    },
+    {
+      "title": "Mantan Terindah",
+      "artist": "Kahitna",
+      "filename": "Mantan-Terindah.mp3",
+      "url": "https://github.com/user-attachments/files/35828676/Mantan-Terindah.mp3"
+    },
+    {
+      "title": "Romansa Ke Masa Depan",
+      "artist": "Glenn Fredly",
+      "filename": "Romansa-Ke-Masa-Depan.mp3",
+      "url": "https://github.com/user-attachments/files/35828679/Romansa-Ke-Masa-Depan.mp3"
+    },
+    {
+      "title": "Sampai Jumpa",
+      "artist": "Afgan",
+      "filename": "Sampai-Jumpa.mp3",
+      "url": "https://github.com/user-attachments/files/35828684/Sampai-Jumpa.mp3"
+    }
+  ],
   "instructions": {
     "fields": "title, artist, filename, url",
     "allowed_formats": [
