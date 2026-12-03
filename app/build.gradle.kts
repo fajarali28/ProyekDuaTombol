@@ -21,8 +21,9 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    dependencies {
-        implementation("androidx.media:media:1.7.0")
-        implementation("androidx.core:core-ktx:1.15.0")
-    }
+}
+ 
+dependencies {
+    implementation("androidx.media:media:1.7.0")
+    implementation("androidx.core:core-ktx:1.15.0")
 }
