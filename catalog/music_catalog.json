@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-04",
+  "tracks": [],
+  "instructions": {
+    "fields": "title, artist, filename, url",
+    "allowed_formats": [
+      "mp3",
+      "m4a",
+      "aac",
+      "ogg",
+      "wav"
+    ],
+    "url_requirement": "HTTPS direct-download URL",
+    "note": "Only add music owned by the app owner or licensed for distribution."
+  }
+}
