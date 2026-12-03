@@ -2,6 +2,7 @@ package com.fajarali.proyekduatombol
 
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -19,6 +20,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -138,6 +140,100 @@ class MainActivity : Activity() {
                 )
             )
         }
+
+        // Tombol menu modern (tiga garis) dengan dropdown informasi aplikasi.
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+        val menuButton = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(244, 232, 250))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(224, 202, 239))
+            }
+            elevation = dp(3).toFloat()
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Buka menu informasi"
+        }
+        val menuIcon = object : View(this) {
+            private val menuPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(84, 32, 128)
+                strokeWidth = dp(2).toFloat()
+                strokeCap = Paint.Cap.ROUND
+            }
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val centerY = height / 2f
+                val startX = width * 0.22f
+                val endX = width * 0.78f
+                canvas.drawLine(startX, centerY - dp(7), endX, centerY - dp(7), menuPaint)
+                canvas.drawLine(startX + dp(5), centerY, endX - dp(5), centerY, menuPaint)
+                canvas.drawLine(startX, centerY + dp(7), endX, centerY + dp(7), menuPaint)
+            }
+        }
+        menuButton.addView(menuIcon, LinearLayout.LayoutParams(dp(42), dp(42)))
+        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(46), dp(46)))
+        root.addView(topBar, LinearLayout.LayoutParams(-1, dp(48)))
+
+        fun showAppMenu() {
+            val menuContent = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(255, 252, 250))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), Color.rgb(232, 215, 239))
+                }
+            }
+            val popup = PopupWindow(menuContent, dp(224), -2, true).apply {
+                isOutsideTouchable = true
+                elevation = dp(12).toFloat()
+                setBackgroundDrawable(GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dp(18).toFloat()
+                })
+            }
+            val menuItems = listOf(
+                "Tentang Aplikasi" to "Pilih Mood Bebep Hari Ini adalah aplikasi kecil untuk menyampaikan pilihan hati dengan cara yang manis dan menyenangkan.",
+                "Cara Menggunakan" to "Pilih salah satu tombol: TIDAK SAYANG MAS atau SAYANG MAS. Aplikasi akan memberikan respons sesuai pilihanmu.",
+                "Fitur Aplikasi" to "• Dua tombol pilihan dengan warna pastel\\n• Ikon awan dan hati\\n• Animasi lembut pada tombol\\n• Musik latar",
+                "Informasi Versi" to "Pilih Mood Bebep Hari Ini\\nVersi #23\\nDibuat dengan ♥ untuk Bebep"
+            )
+            menuItems.forEachIndexed { index, item ->
+                val row = TextView(this).apply {
+                    text = item.first
+                    textSize = 14f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(Color.rgb(84, 32, 128))
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(13), dp(12), dp(13))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        popup.dismiss()
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(item.first)
+                            .setMessage(item.second)
+                            .setPositiveButton("Tutup", null)
+                            .show()
+                    }
+                }
+                menuContent.addView(row, LinearLayout.LayoutParams(-1, -2))
+                if (index < menuItems.lastIndex) {
+                    val separator = View(this).apply {
+                        setBackgroundColor(Color.rgb(239, 228, 240))
+                    }
+                    menuContent.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
+                }
+            }
+            popup.showAsDropDown(menuButton, menuButton.width - dp(224), dp(4))
+        }
+        menuButton.setOnClickListener { showAppMenu() }
 
         val heading = ImageView(this).apply {
             val headingBitmap = assets.open("pilih_mood_bebep.png").use { input ->
