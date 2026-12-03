@@ -188,13 +188,16 @@ class MusicPlaybackService : Service() {
             .build()
     }
 
+    private fun safeDuration(): Long = try { player?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L }
+    private fun safePosition(): Long = try { player?.currentPosition?.toLong() ?: 0L } catch (_: Exception) { 0L }
+
     private fun updateMediaState() {
         val title = currentTrackPath?.let { File(it).nameWithoutExtension } ?: "Musik Bebep"
         mediaSession.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Koleksi musik perangkat")
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, player?.duration?.toLong() ?: 0L)
+                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, safeDuration())
                 .build()
         )
         val state = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
@@ -205,7 +208,7 @@ class MusicPlaybackService : Service() {
                         PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
                         PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP
                 )
-                .setState(state, player?.currentPosition?.toLong() ?: 0L, if (isPlaying) 1f else 0f)
+                .setState(state, safePosition(), if (isPlaying) 1f else 0f)
                 .build()
         )
         if (isActive) notificationManager.notify(NOTIFICATION_ID, buildNotification())
