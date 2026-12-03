@@ -37,6 +37,8 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -870,6 +872,16 @@ class MainActivity : Activity() {
             topMargin = dp(8)
         })
 
+        val appCatalogButton = Button(this).apply {
+            text = "♫  Katalog Musik Aplikasi"
+            setTextColor(Color.rgb(112, 72, 137))
+            background = roundedBackground(Color.rgb(244, 232, 250), dp(16).toFloat())
+            setOnClickListener { showAppMusicCatalogDialog() }
+        }
+        panel.addView(appCatalogButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
+            topMargin = dp(7)
+        })
+
         val listTitle = TextView(this).apply {
             text = "Daftar musik"
             textSize = 13f
@@ -921,6 +933,120 @@ class MainActivity : Activity() {
             activeTrackLabel = null
         }
         musicDialog?.show()
+    }
+
+    private data class AppMusicTrack(val title: String, val artist: String, val fileName: String, val url: String)
+
+    private val appMusicCatalogUrl =
+        "https://raw.githubusercontent.com/fajarali28/ProyekDuaTombol/version-23-menu-dropdown/catalog/music_catalog.json"
+
+    private fun showAppMusicCatalogDialog() {
+        val loading = TextView(this).apply {
+            text = "Memuat katalog musik aplikasi..."
+            setPadding(dp(22), dp(22), dp(22), dp(22))
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Musik dari Aplikasi")
+            .setView(loading).setNegativeButton("Tutup", null).create()
+        dialog.show()
+        Thread {
+            var tracks: List<AppMusicTrack> = emptyList()
+            var error: String? = null
+            try {
+                val connection = URL(appMusicCatalogUrl).openConnection() as HttpURLConnection
+                connection.connectTimeout = 12000
+                connection.readTimeout = 12000
+                try {
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP " + connection.responseCode)
+                    val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val array = JSONObject(body).optJSONArray("tracks") ?: JSONArray()
+                    tracks = (0 until array.length()).mapNotNull { index ->
+                        val item = array.optJSONObject(index) ?: return@mapNotNull null
+                        val title = item.optString("title").trim()
+                        val artist = item.optString("artist", "Musik Bebep").trim()
+                        val fileName = item.optString("filename").trim()
+                        val url = item.optString("url").trim()
+                        val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                        if (title.isBlank() || !url.startsWith("https://") ||
+                            !fileName.matches(Regex("[A-Za-z0-9._-]+")) ||
+                            ext !in setOf("mp3", "m4a", "aac", "ogg", "wav")
+                        ) null else AppMusicTrack(title, artist, fileName, url)
+                    }
+                } finally { connection.disconnect() }
+            } catch (e: Exception) { error = e.message ?: "Katalog tidak dapat dimuat." }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val content = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(18), dp(12), dp(18), dp(12))
+                }
+                if (error != null) {
+                    content.addView(TextView(this).apply {
+                        text = "Katalog belum dapat dimuat. Periksa koneksi internet.\\n\\n" + error
+                        textSize = 13f
+                    })
+                } else if (tracks.isEmpty()) {
+                    content.addView(TextView(this).apply {
+                        text = "Belum ada lagu di katalog aplikasi. Lagu akan muncul setelah admin menambahkannya ke katalog online."
+                        textSize = 13f
+                    })
+                } else {
+                    tracks.forEach { track ->
+                        val saved = File(musicFolder, track.fileName)
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(8), dp(10), dp(8), dp(10))
+                        }
+                        row.addView(TextView(this).apply {
+                            text = track.title + "\\n" + track.artist
+                            textSize = 14f
+                            setTextColor(Color.rgb(91, 55, 115))
+                        })
+                        val action = Button(this).apply {
+                            text = if (saved.exists() && saved.length() > 0L) "Putar offline" else "Unduh & putar"
+                            setOnClickListener {
+                                isEnabled = false
+                                text = "Mengunduh..."
+                                Thread {
+                                    var failure: String? = null
+                                    try {
+                                        if (!saved.exists() || saved.length() == 0L) {
+                                            val conn = URL(track.url).openConnection() as HttpURLConnection
+                                            conn.connectTimeout = 15000
+                                            conn.readTimeout = 30000
+                                            try {
+                                                if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP " + conn.responseCode)
+                                                val temp = File(musicFolder, track.fileName + ".download")
+                                                conn.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
+                                                if (!temp.exists() || temp.length() == 0L) throw IllegalStateException("File musik kosong.")
+                                                if (saved.exists()) saved.delete()
+                                                if (!temp.renameTo(saved)) { temp.copyTo(saved, overwrite = true); temp.delete() }
+                                            } finally { conn.disconnect() }
+                                        }
+                                    } catch (e: Exception) { failure = e.message ?: "Unduhan gagal." }
+                                    runOnUiThread {
+                                        if (isFinishing || isDestroyed) return@runOnUiThread
+                                        isEnabled = true
+                                        if (failure == null && saved.exists()) {
+                                            dialog.dismiss()
+                                            playTrack(saved)
+                                            showMusicPlayerDialog()
+                                        } else {
+                                            text = "Coba lagi"
+                                            AlertDialog.Builder(this).setMessage("Lagu gagal diunduh: " + failure)
+                                                .setPositiveButton("Oke", null).show()
+                                        }
+                                    }
+                                }.start()
+                            }
+                        }
+                        row.addView(action, LinearLayout.LayoutParams(-1, dp(42)))
+                        content.addView(row)
+                    }
+                }
+                dialog.setView(ScrollView(this).apply { addView(content) })
+            }
+        }.start()
     }
 
     private fun openAudioPicker() {
