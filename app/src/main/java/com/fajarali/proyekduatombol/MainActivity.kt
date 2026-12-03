@@ -43,13 +43,11 @@ class MainActivity : Activity() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = lineColor
             style = Paint.Style.STROKE
-            setShadowLayer(dp(5).toFloat(), 0f, 0f, lineColor)
             strokeWidth = dp(2).toFloat()
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
 
-        init { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -283,13 +281,13 @@ class MainActivity : Activity() {
             "TIDAK SAYANG\nMAS",
             Color.rgb(215, 125, 151),
             IconKind.CLOUD,
-            Color.rgb(255, 224, 235)
+            Color.rgb(255, 181, 207)
         )
         val right = makeChoice(
             "SAYANG MAS",
             Color.rgb(169, 139, 201),
             IconKind.HEART,
-            Color.rgb(245, 232, 255)
+            Color.rgb(218, 190, 247)
         )
 
         buttons.addView(left, LinearLayout.LayoutParams(0, dp(148), 1f).apply {
