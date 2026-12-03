@@ -11,10 +11,12 @@ import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Bundle
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -41,10 +43,13 @@ class MainActivity : Activity() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = lineColor
             style = Paint.Style.STROKE
+            setShadowLayer(dp(5).toFloat(), 0f, 0f, lineColor)
             strokeWidth = dp(2).toFloat()
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
+
+        init { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -178,8 +183,16 @@ class MainActivity : Activity() {
                 clipChildren = false
                 clipToPadding = false
                 setPadding(dp(9), dp(10), dp(9), dp(10))
-                background = roundedBackground(color, dp(26).toFloat())
-                elevation = dp(8).toFloat()
+                background = GradientDrawable().apply {
+                    setColor(color)
+                    cornerRadius = dp(26).toFloat()
+                    setStroke(dp(2), Color.argb(105, Color.red(iconColor), Color.green(iconColor), Color.blue(iconColor)))
+                }
+                elevation = dp(10).toFloat()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    outlineAmbientShadowColor = Color.argb(105, Color.red(iconColor), Color.green(iconColor), Color.blue(iconColor))
+                    outlineSpotShadowColor = Color.argb(145, Color.red(iconColor), Color.green(iconColor), Color.blue(iconColor))
+                }
                 tag = ButtonScaleState()
                 isClickable = true
                 isFocusable = true
@@ -198,18 +211,30 @@ class MainActivity : Activity() {
                 includeFontPadding = false
                 setLineSpacing(dp(1).toFloat(), 1f)
                 letterSpacing = 0.015f
+                setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Color.argb(85, Color.BLACK, Color.BLACK, Color.BLACK))
             }
             button.addView(labelView, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(5)
             })
+
+            val iconFloat = ValueAnimator.ofFloat(0f, -dp(3).toFloat()).apply {
+                duration = 1350L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener { animator ->
+                    iconView.translationY = animator.animatedValue as Float
+                }
+                start()
+            }
 
             var pressAnimator: ValueAnimator? = null
             button.setOnTouchListener { touchedView, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         pressAnimator?.cancel()
-                        pressAnimator = ValueAnimator.ofFloat(1f, 1.10f).apply {
-                            duration = 120L
+                        pressAnimator = ValueAnimator.ofFloat(1f, 0.96f).apply {
+                            duration = 95L
                             interpolator = AccelerateDecelerateInterpolator()
                             addUpdateListener { animator ->
                                 val state = touchedView.tag as ButtonScaleState
@@ -222,9 +247,9 @@ class MainActivity : Activity() {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         pressAnimator?.cancel()
-                        pressAnimator = ValueAnimator.ofFloat(1.10f, 1f).apply {
-                            duration = 140L
-                            interpolator = AccelerateDecelerateInterpolator()
+                        pressAnimator = ValueAnimator.ofFloat(0.96f, 1.035f, 1f).apply {
+                            duration = 260L
+                            interpolator = OvershootInterpolator(1.15f)
                             addUpdateListener { animator ->
                                 val state = touchedView.tag as ButtonScaleState
                                 state.pressScale = animator.animatedValue as Float
@@ -236,6 +261,20 @@ class MainActivity : Activity() {
                     }
                 }
                 false
+            }
+            button.setOnClickListener {
+                pressAnimator?.cancel()
+                pressAnimator = ValueAnimator.ofFloat(1f, 1.045f, 1f).apply {
+                    duration = 320L
+                    interpolator = OvershootInterpolator(1.25f)
+                    addUpdateListener { animator ->
+                        val state = button.tag as ButtonScaleState
+                        state.pressScale = animator.animatedValue as Float
+                        button.scaleX = state.pulseScale * state.pressScale
+                        button.scaleY = state.pulseScale * state.pressScale
+                    }
+                    start()
+                }
             }
             return button
         }
@@ -280,7 +319,7 @@ class MainActivity : Activity() {
             addUpdateListener { animator ->
                 val state = view.tag as ButtonScaleState
                 val progress = animator.animatedValue as Float
-                state.pulseScale = 1f + (0.055f * progress)
+                state.pulseScale = 1f + (0.035f * progress)
                 view.scaleX = state.pulseScale * state.pressScale
                 view.scaleY = state.pulseScale * state.pressScale
             }
