@@ -38,6 +38,8 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
             setPadding(dp(20), dp(48), dp(20), dp(28))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -73,6 +75,10 @@ class MainActivity : Activity() {
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            // Allow the pulsing buttons and their shadows to extend beyond their layout bounds.
+            clipChildren = false
+            clipToPadding = false
+            setPadding(dp(8), dp(12), dp(8), dp(12))
         }
 
         fun makeChoice(label: String, color: Int, message: String): TextView =
@@ -83,7 +89,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 setPadding(dp(10), dp(12), dp(10), dp(12))
-                background = roundedBackground(color, dp(19).toFloat())
+                background = roundedBackground(color, dp(26).toFloat())
                 elevation = dp(8).toFloat()
                 isClickable = true
                 isFocusable = true
@@ -149,7 +155,8 @@ class MainActivity : Activity() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setVolume(0.28f, 0.28f)
+                // Raise the music level so it is clearly audible as soon as playback starts.
+                setVolume(0.75f, 0.75f)
                 setDataSource(trackUrl)
                 setOnPreparedListener { player ->
                     musicPrepared = true
