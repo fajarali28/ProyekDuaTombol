@@ -143,17 +143,17 @@ class MainActivity : Activity() {
             val headingBitmap = assets.open("pilih_mood_bebep.png").use { input ->
                 android.graphics.BitmapFactory.decodeStream(input)
             }
-            setImageBitmap(headingBitmap)
+            setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, headingBitmap).apply {
+                isFilterBitmap = true
+                setTargetDensity(resources.displayMetrics)
+            })
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pilih Mood Bebep Hari Ini"
             adjustViewBounds = true
             setBackgroundColor(Color.TRANSPARENT)
             visibility = View.VISIBLE
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(112)).apply {
-            marginStart = dp(8)
-            marginEnd = dp(8)
-        })
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(120)))
 
         val subtitle = TextView(this).apply {
             text = "Dipilih Ya Sayang"
