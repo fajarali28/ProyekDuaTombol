@@ -51,7 +51,7 @@ class MainActivity : Activity() {
         root.addView(heading, LinearLayout.LayoutParams(-1, -2))
 
         val subtitle = TextView(this).apply {
-            text = "Pilih tombol yang sesuai dengan\nsuasana hatimu."
+            text = "Dipilih Ya Sayang"
             textSize = 14f
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setTextColor(Color.rgb(91, 82, 82))
