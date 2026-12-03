@@ -141,27 +141,34 @@ class MainActivity : Activity() {
         val trackUrl =
             "https://free-music.casper.tw/audio/bgm-000819.e68d982c.mp3?download=1"
 
-        musicPlayer = MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            setVolume(0.28f, 0.28f)
-            setDataSource(trackUrl)
-            setOnPreparedListener { player ->
-                musicPrepared = true
-                player.isLooping = true
-                if (activityVisible) player.start()
+        try {
+            musicPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setVolume(0.28f, 0.28f)
+                setDataSource(trackUrl)
+                setOnPreparedListener { player ->
+                    musicPrepared = true
+                    player.isLooping = true
+                    if (activityVisible) player.start()
+                }
+                setOnErrorListener { player, _, _ ->
+                    musicPrepared = false
+                    player.release()
+                    if (musicPlayer === player) musicPlayer = null
+                    true
+                }
+                prepareAsync()
             }
-            setOnErrorListener { player, _, _ ->
-                musicPrepared = false
-                player.release()
-                if (musicPlayer === player) musicPlayer = null
-                true
-            }
-            prepareAsync()
+        } catch (_: Exception) {
+            // Music is optional; the screen remains usable if the network is unavailable.
+            musicPlayer?.release()
+            musicPlayer = null
+            musicPrepared = false
         }
     }
 
