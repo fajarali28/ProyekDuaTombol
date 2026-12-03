@@ -19,6 +19,8 @@ import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
+    private data class ButtonScaleState(var pulseScale: Float = 1f, var pressScale: Float = 1f)
+
     private var musicPlayer: MediaPlayer? = null
     private var musicPrepared = false
     private var activityVisible = false
@@ -93,6 +95,7 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(12), dp(10), dp(12))
                 background = roundedBackground(color, dp(26).toFloat())
                 elevation = dp(8).toFloat()
+                tag = ButtonScaleState()
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -107,9 +110,10 @@ class MainActivity : Activity() {
                                 duration = 120L
                                 interpolator = AccelerateDecelerateInterpolator()
                                 addUpdateListener { animator ->
-                                    val pressScale = animator.animatedValue as Float
-                                    touchedView.scaleX = pulseScale * pressScale
-                                    touchedView.scaleY = pulseScale * pressScale
+                                    val state = touchedView.tag as ButtonScaleState
+                                    state.pressScale = animator.animatedValue as Float
+                                    touchedView.scaleX = state.pulseScale * state.pressScale
+                                    touchedView.scaleY = state.pulseScale * state.pressScale
                                 }
                                 start()
                             }
@@ -160,8 +164,6 @@ class MainActivity : Activity() {
         prepareBackgroundMusic()
     }
 
-    private var pulseScale = 1f
-
     private fun startPulseAnimation(view: View, delay: Long) {
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1800L
@@ -170,12 +172,12 @@ class MainActivity : Activity() {
             repeatMode = ValueAnimator.RESTART
             interpolator = AccelerateDecelerateInterpolator()
             addUpdateListener { animator ->
+                val state = view.tag as ButtonScaleState
                 val progress = animator.animatedValue as Float
-                pulseScale = 1f + (0.055f * progress)
-                // Keep each button's pulse independent while preserving its own press scale.
-                val pressScale = if (view.isPressed) 1.10f else 1f
-                view.scaleX = pulseScale * pressScale
-                view.scaleY = pulseScale * pressScale
+                state.pulseScale = 1f + (0.055f * progress)
+                // Each button keeps its own pulse and press scale independently.
+                view.scaleX = state.pulseScale * state.pressScale
+                view.scaleY = state.pulseScale * state.pressScale
             }
             start()
         }
