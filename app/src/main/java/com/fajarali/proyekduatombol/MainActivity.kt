@@ -124,9 +124,10 @@ class MainActivity : Activity() {
                                 duration = 140L
                                 interpolator = AccelerateDecelerateInterpolator()
                                 addUpdateListener { animator ->
-                                    val pressScale = animator.animatedValue as Float
-                                    touchedView.scaleX = pulseScale * pressScale
-                                    touchedView.scaleY = pulseScale * pressScale
+                                    val state = touchedView.tag as ButtonScaleState
+                                    state.pressScale = animator.animatedValue as Float
+                                    touchedView.scaleX = state.pulseScale * state.pressScale
+                                    touchedView.scaleY = state.pulseScale * state.pressScale
                                 }
                                 start()
                             }
