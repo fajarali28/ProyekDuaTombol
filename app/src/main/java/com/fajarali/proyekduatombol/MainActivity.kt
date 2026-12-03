@@ -28,6 +28,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.LinearLayout
@@ -624,18 +625,90 @@ class MainActivity : Activity() {
             .setTitle("Riwayat Pilihan (${entries.length()})")
             .setMessage(lines.joinToString("\n\n"))
             .setNegativeButton("Hapus Riwayat") { _, _ ->
-                AlertDialog.Builder(this)
-                    .setTitle("Hapus semua riwayat?")
-                    .setMessage("Data riwayat yang tersimpan di HP ini akan dihapus.")
-                    .setNegativeButton("Batal", null)
-                    .setPositiveButton("Hapus") { _, _ ->
-                        historyPrefs.edit().remove(historyKey).apply()
-                        showMoodHistory()
-                    }
-                    .show()
+                showDeleteHistoryWhatsAppRequest()
             }
             .setPositiveButton("Tutup", null)
             .show()
+    }
+
+
+    // Prototype only: codes are embedded locally and can be extracted from the APK.
+    private val prototypeDeleteCodes = setOf("00430626","00608870","01297716","02682098","03707024","03715443","05367025","06568185","07599840","08385601","11171748","12214002","13558271","13691212","13919575","14717918","15480975","16527753","17419678","17687280","18557449","19519423","20648123","20992680","21105446","23186282","23386148","24212118","24663722","26571449","27095135","27492989","28587684","28992505","31972029","32510868","34120418","34898041","35038318","36855353","37047527","37331029","39338156","39376614","40066157","40516756","42411954","43784954","46865727","47392074","47652591","47679575","50655846","51498984","52372250","52407173","54047397","54084337","54104602","55077651","56002505","56034701","57206069","57265287","58359620","59029039","59079026","60728609","60919145","61248078","61746136","62579809","64880054","65073628","65350413","66656643","67055929","67538679","69335276","72569270","73949911","74577783","76137255","78678210","78734559","78861234","81131272","82777295","82939044","83468823","85466896","86480280","89668256","91411422","92199684","93898002","97668732","98873932","99153135","99383590")
+    private val deleteAuthPrefs by lazy {
+        getSharedPreferences("history_delete_auth", MODE_PRIVATE)
+    }
+
+    private fun showDeleteHistoryWhatsAppRequest() {
+        val requestId = (System.currentTimeMillis() % 1_000_000L).toString().padStart(6, '0')
+        deleteAuthPrefs.edit().putString("pending_request", requestId)
+            .putLong("request_started", System.currentTimeMillis()).putInt("attempts", 0).apply()
+        val message = "Permintaan penghapusan seluruh riwayat mood aplikasi Pilih Mood Bebep Hari Ini. Kode permintaan: $requestId. Mohon kirimkan kode konfirmasi penghapusan."
+        val whatsappUrl = Uri.parse("https://wa.me/6285959765999?text=" + Uri.encode(message))
+        AlertDialog.Builder(this).setTitle("Konfirmasi melalui WhatsApp")
+            .setMessage("Kirim pesan permintaan ke admin melalui WhatsApp. Setelah admin membalas dengan kode penghapusan, kembali ke aplikasi dan masukkan kode tersebut. Kode berlaku 10 menit.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Buka WhatsApp") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, whatsappUrl))
+                    showDeleteCodeDialog()
+                } catch (_: Exception) {
+                    AlertDialog.Builder(this).setMessage("WhatsApp atau browser tidak dapat dibuka.")
+                        .setPositiveButton("Tutup", null).show()
+                }
+            }.show()
+    }
+
+    private fun showDeleteCodeDialog() {
+        val requestId = deleteAuthPrefs.getString("pending_request", null) ?: return
+        val started = deleteAuthPrefs.getLong("request_started", 0L)
+        if (System.currentTimeMillis() - started > 10 * 60 * 1000L) {
+            deleteAuthPrefs.edit().remove("pending_request").apply()
+            AlertDialog.Builder(this).setMessage("Permintaan sudah kedaluwarsa. Silakan mulai lagi.")
+                .setPositiveButton("Mengerti", null).show()
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "Masukkan 8 digit kode"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(8))
+            setSingleLine(true)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Kode penghapusan")
+            .setMessage("Permintaan #$requestId\nMasukkan kode yang kamu terima dari admin WhatsApp.")
+            .setView(input).setNegativeButton("Batal", null)
+            .setPositiveButton("Verifikasi", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val code = input.text.toString().trim()
+                val used = deleteAuthPrefs.getStringSet("used_codes", emptySet()) ?: emptySet()
+                val attempts = deleteAuthPrefs.getInt("attempts", 0)
+                if (attempts >= 5) {
+                    deleteAuthPrefs.edit().remove("pending_request").apply()
+                    dialog.dismiss()
+                    AlertDialog.Builder(this).setMessage("Batas 5 percobaan tercapai. Buat permintaan WhatsApp baru.")
+                        .setPositiveButton("Mengerti", null).show()
+                } else if (code !in prototypeDeleteCodes || code in used) {
+                    val next = attempts + 1
+                    deleteAuthPrefs.edit().putInt("attempts", next).apply()
+                    input.error = if (code in used) "Kode sudah pernah digunakan" else "Kode tidak valid"
+                    if (next >= 5) {
+                        deleteAuthPrefs.edit().remove("pending_request").apply()
+                        dialog.dismiss()
+                        AlertDialog.Builder(this).setMessage("Batas 5 percobaan tercapai. Buat permintaan WhatsApp baru.")
+                            .setPositiveButton("Mengerti", null).show()
+                    }
+                } else {
+                    val updatedUsed = used.toMutableSet().apply { add(code) }
+                    deleteAuthPrefs.edit().putStringSet("used_codes", updatedUsed).remove("pending_request").apply()
+                    historyPrefs.edit().remove(historyKey).apply()
+                    dialog.dismiss()
+                    AlertDialog.Builder(this).setTitle("Riwayat dihapus")
+                        .setMessage("Seluruh riwayat pilihan mood berhasil dihapus. Kode ini tidak dapat digunakan kembali.")
+                        .setPositiveButton("Selesai") { _, _ -> showMoodHistory() }.show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun startPulseAnimation(view: View, delay: Long) {
