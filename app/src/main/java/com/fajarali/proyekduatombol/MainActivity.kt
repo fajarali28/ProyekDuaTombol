@@ -791,9 +791,6 @@ class MainActivity : Activity() {
         musicDialog?.show()
     }
 
-    private fun currentTrackName(): String? =
-        localTracks().getOrNull(currentTrackIndex)?.nameWithoutExtension
-
     private fun openAudioPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -880,7 +877,7 @@ class MainActivity : Activity() {
 
     private fun stopCustomMusic() {
         serviceIntent(MusicPlaybackService.ACTION_STOP)
-        if (activityVisible) startBackgroundMusicIfNeeded()
+        musicHandler.postDelayed({ if (activityVisible) startBackgroundMusicIfNeeded() }, 350L)
     }
 
     private fun playAdjacentTrack(direction: Int) {
