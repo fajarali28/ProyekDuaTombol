@@ -924,12 +924,18 @@ class MainActivity : Activity() {
     }
 
     private fun openAudioPicker() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
+        // ACTION_GET_CONTENT + chooser menampilkan aplikasi yang dapat menyediakan file audio,
+        // termasuk file manager pihak ketiga yang mendukung intent ini (mis. ZArchiver).
+        // File langsung disalin ke musicFolder di onActivityResult, jadi persistable URI tidak diperlukan.
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "audio/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
-        startActivityForResult(intent, 7402)
+        startActivityForResult(
+            Intent.createChooser(intent, "Pilih musik menggunakan"),
+            7402
+        )
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the project's Activity structure")
