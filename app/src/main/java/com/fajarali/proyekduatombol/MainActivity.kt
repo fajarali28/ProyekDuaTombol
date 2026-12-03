@@ -140,13 +140,25 @@ class MainActivity : Activity() {
 
         val heading = TextView(this).apply {
             text = "Pilih Mood Bebep\nHari Ini"
-            textSize = 30f
-            typeface = Typeface.create("serif", Typeface.NORMAL)
-            setTextColor(Color.rgb(55, 43, 48))
+            textSize = 29f
+            typeface = Typeface.create("casual", Typeface.NORMAL)
+            setTextColor(Color.rgb(119, 65, 139))
             gravity = Gravity.CENTER
             setLineSpacing(dp(1).toFloat(), 1f)
+            setPadding(dp(26), dp(13), dp(26), dp(13))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(255, 218, 235), Color.rgb(231, 211, 250), Color.rgb(255, 225, 239))
+            ).apply {
+                cornerRadius = dp(48).toFloat()
+                setStroke(dp(1), Color.argb(125, 255, 255, 255))
+            }
+            elevation = dp(3).toFloat()
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, -2))
+        root.addView(heading, LinearLayout.LayoutParams(-1, -2).apply {
+            marginStart = dp(8)
+            marginEnd = dp(8)
+        })
 
         val subtitle = TextView(this).apply {
             text = "Dipilih Ya Sayang"
@@ -181,10 +193,17 @@ class MainActivity : Activity() {
                 clipChildren = false
                 clipToPadding = false
                 setPadding(dp(9), dp(10), dp(9), dp(10))
-                background = GradientDrawable().apply {
-                    setColor(color)
-                    cornerRadius = dp(26).toFloat()
-                    setStroke(dp(2), Color.argb(105, Color.red(iconColor), Color.green(iconColor), Color.blue(iconColor)))
+                val fillColors = if (iconKind == IconKind.CLOUD) {
+                    intArrayOf(Color.rgb(255, 244, 248), Color.rgb(255, 224, 236))
+                } else {
+                    intArrayOf(Color.rgb(250, 245, 255), Color.rgb(232, 220, 249))
+                }
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    fillColors
+                ).apply {
+                    cornerRadius = dp(48).toFloat()
+                    setStroke(dp(2), Color.argb(190, Color.red(iconColor), Color.green(iconColor), Color.blue(iconColor)))
                 }
                 elevation = dp(10).toFloat()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -204,7 +223,7 @@ class MainActivity : Activity() {
                 text = label
                 textSize = if (label.contains("\n")) 14.5f else 16f
                 typeface = buttonTypeface
-                setTextColor(Color.WHITE)
+                setTextColor(if (iconKind == IconKind.CLOUD) Color.rgb(191, 70, 119) else Color.rgb(126, 83, 170))
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 setLineSpacing(dp(1).toFloat(), 1f)
