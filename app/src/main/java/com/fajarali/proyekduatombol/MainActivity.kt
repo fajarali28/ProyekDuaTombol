@@ -142,18 +142,15 @@ class MainActivity : Activity() {
         val heading = ImageView(this).apply {
             val headingBitmap = assets.open("pilih_mood_bebep.png").use { input ->
                 android.graphics.BitmapFactory.decodeStream(input)
-            }
-            setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, headingBitmap).apply {
-                isFilterBitmap = true
-                setTargetDensity(resources.displayMetrics)
-            })
+            } ?: throw IllegalStateException("PNG judul tidak dapat dibaca")
+            setImageBitmap(headingBitmap)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pilih Mood Bebep Hari Ini"
-            adjustViewBounds = true
+            adjustViewBounds = false
             setBackgroundColor(Color.TRANSPARENT)
-            visibility = View.VISIBLE
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(120)))
+        // Ruang vertikal cukup untuk menampilkan kedua baris PNG secara utuh.
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(180)))
 
         val subtitle = TextView(this).apply {
             text = "Dipilih Ya Sayang"
