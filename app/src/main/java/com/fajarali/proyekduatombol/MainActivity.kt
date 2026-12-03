@@ -941,9 +941,12 @@ class MainActivity : Activity() {
         "https://raw.githubusercontent.com/fajarali28/ProyekDuaTombol/version-23-menu-dropdown/catalog/music_catalog.json"
 
     private fun showAppMusicCatalogDialog() {
-        val loading = TextView(this).apply {
-            text = "Memuat katalog musik aplikasi..."
+        val loading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(22), dp(22), dp(22))
+            addView(TextView(this@MainActivity).apply {
+                text = "Memuat katalog musik aplikasi..."
+            })
         }
         val dialog = AlertDialog.Builder(this).setTitle("Musik dari Aplikasi")
             .setView(loading).setNegativeButton("Tutup", null).create()
@@ -1044,7 +1047,9 @@ class MainActivity : Activity() {
                         content.addView(row)
                     }
                 }
-                dialog.setView(ScrollView(this).apply { addView(content) })
+                loading.removeAllViews()
+                loading.setPadding(dp(8), dp(8), dp(8), dp(8))
+                loading.addView(ScrollView(this).apply { addView(content) })
             }
         }.start()
     }
