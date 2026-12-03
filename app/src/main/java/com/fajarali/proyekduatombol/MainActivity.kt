@@ -1,17 +1,26 @@
 package com.fajarali.proyekduatombol
 
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.app.Activity
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
+    private var musicPlayer: MediaPlayer? = null
+    private var musicPrepared = false
+    private var activityVisible = false
+
     private fun roundedBackground(color: Int, radius: Float): GradientDrawable =
         GradientDrawable().apply {
             setColor(color)
@@ -104,7 +113,79 @@ class MainActivity : Activity() {
         })
         root.addView(buttons, LinearLayout.LayoutParams(-1, -2))
 
+        startPulseAnimation(left, 0L)
+        startPulseAnimation(right, 350L)
+
         setContentView(root)
+        prepareBackgroundMusic()
+    }
+
+    private fun startPulseAnimation(view: View, delay: Long) {
+        val scaleX = ObjectAnimator.ofFloat(view, View.SCALE_X, 1f, 1.055f, 1f)
+        val scaleY = ObjectAnimator.ofFloat(view, View.SCALE_Y, 1f, 1.055f, 1f)
+
+        AnimatorSet().apply {
+            playTogether(scaleX, scaleY)
+            duration = 1800L
+            startDelay = delay
+            interpolator = AccelerateDecelerateInterpolator()
+            // The values themselves return to 1f, so the pulse repeats smoothly.
+            addListener(object : android.animation.AnimatorListenerAdapter() {})
+            scaleX.repeatCount = ObjectAnimator.INFINITE
+            scaleY.repeatCount = ObjectAnimator.INFINITE
+            start()
+        }
+    }
+
+    private fun prepareBackgroundMusic() {
+        val trackUrl =
+            "https://free-music.casper.tw/audio/bgm-000819.e68d982c.mp3?download=1"
+
+        musicPlayer = MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            setVolume(0.28f, 0.28f)
+            setDataSource(trackUrl)
+            setOnPreparedListener { player ->
+                musicPrepared = true
+                player.isLooping = true
+                if (activityVisible) player.start()
+            }
+            setOnErrorListener { player, _, _ ->
+                musicPrepared = false
+                player.release()
+                if (musicPlayer === player) musicPlayer = null
+                true
+            }
+            prepareAsync()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        activityVisible = true
+        if (musicPrepared) musicPlayer?.start()
+    }
+
+    override fun onStop() {
+        activityVisible = false
+        if (musicPrepared) {
+            musicPlayer?.let { player ->
+                if (player.isPlaying) player.pause()
+            }
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        musicPlayer?.release()
+        musicPlayer = null
+        musicPrepared = false
+        super.onDestroy()
     }
 
     private fun dp(value: Int): Int =
