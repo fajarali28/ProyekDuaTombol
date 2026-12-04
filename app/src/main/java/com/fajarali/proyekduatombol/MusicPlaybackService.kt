@@ -4,6 +4,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.content.Intent
 import android.media.AudioAttributes
 import android.graphics.Bitmap
@@ -50,6 +58,61 @@ class MusicPlaybackService : Service() {
 
     private lateinit var mediaSession: MediaSessionCompat
     private lateinit var notificationManager: NotificationManager
+
+    // Artwork pastel khusus agar kartu media mengikuti identitas visual aplikasi.
+    private val notificationArtwork: Bitmap by lazy { createNotificationArtwork() }
+
+    private fun createNotificationArtwork(): Bitmap {
+        val size = 512
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, size.toFloat(), size.toFloat(),
+                Color.rgb(255, 226, 237), Color.rgb(225, 211, 246),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 92f, 92f, background)
+
+        val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 17f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val cloud = Path().apply {
+            moveTo(112f, 292f)
+            cubicTo(76f, 292f, 58f, 263f, 58f, 230f)
+            cubicTo(58f, 190f, 91f, 165f, 130f, 174f)
+            cubicTo(145f, 111f, 204f, 82f, 260f, 106f)
+            cubicTo(294f, 120f, 313f, 150f, 313f, 181f)
+            cubicTo(372f, 174f, 415f, 208f, 415f, 252f)
+            cubicTo(415f, 284f, 390f, 307f, 350f, 307f)
+            lineTo(116f, 307f)
+        }
+        canvas.drawPath(cloud, cloudPaint)
+
+        val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 19f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val bolt = Path().apply {
+            moveTo(264f, 190f)
+            lineTo(210f, 270f)
+            lineTo(255f, 270f)
+            lineTo(226f, 344f)
+            lineTo(310f, 239f)
+            lineTo(265f, 239f)
+            close()
+        }
+        canvas.drawPath(bolt, boltPaint)
+        return bitmap
+    }
 
     override fun onCreate() {
         super.onCreate()
