@@ -6,6 +6,14 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.media.AudioAttributes
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.IBinder
@@ -178,6 +186,7 @@ class MusicPlaybackService : Service() {
 
     private fun buildNotification(): android.app.Notification {
         val title = currentTrackPath?.let { File(it).nameWithoutExtension } ?: "Pemutar Musik Bebep"
+        val artwork = createNotificationArtwork()
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         var contentIntent: PendingIntent? = null
         if (launch != null) {
@@ -190,7 +199,12 @@ class MusicPlaybackService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)
-            .setContentText("Pilih Mood Bebep Hari Ini")
+            .setContentText("♫  Musik latar • Pilih Mood Bebep")
+            .setSubText("Bebep Music")
+            .setLargeIcon(artwork)
+            .setColor(Color.rgb(215, 125, 151))
+            .setColorized(true)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setContentIntent(contentIntent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
@@ -200,6 +214,65 @@ class MusicPlaybackService : Service() {
             .addAction(android.R.drawable.ic_media_next, "Berikutnya", servicePendingIntent(ACTION_NEXT, 3))
             .setStyle(MediaStyle().setMediaSession(mediaSession.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()
+    }
+
+    private fun createNotificationArtwork(): Bitmap {
+        val size = 256
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, size.toFloat(), size.toFloat(),
+                Color.rgb(255, 224, 236),
+                Color.rgb(226, 211, 246),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 42f, 42f, backgroundPaint)
+
+        val cloudPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 11f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val cloud = Path().apply {
+            moveTo(55f, 151f)
+            cubicTo(35f, 151f, 28f, 132f, 31f, 115f)
+            cubicTo(34f, 95f, 52f, 84f, 72f, 89f)
+            cubicTo(82f, 57f, 111f, 48f, 135f, 61f)
+            cubicTo(150f, 69f, 159f, 84f, 158f, 101f)
+            cubicTo(187f, 96f, 207f, 113f, 207f, 135f)
+            cubicTo(207f, 153f, 193f, 165f, 174f, 165f)
+            lineTo(57f, 165f)
+        }
+        canvas.drawPath(cloud, cloudPaint)
+
+        val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        val bolt = Path().apply {
+            moveTo(133f, 105f)
+            lineTo(101f, 147f)
+            lineTo(125f, 147f)
+            lineTo(112f, 190f)
+            lineTo(158f, 133f)
+            lineTo(132f, 133f)
+            close()
+        }
+        canvas.drawPath(bolt, boltPaint)
+
+        val sparklePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 250, 253)
+            style = Paint.Style.STROKE
+            strokeWidth = 6f
+            strokeCap = Paint.Cap.ROUND
+        }
+        canvas.drawLine(194f, 49f, 194f, 68f, sparklePaint)
+        canvas.drawLine(185f, 58f, 203f, 58f, sparklePaint)
+        return bitmap
     }
 
     private fun safeDuration(): Long = try { player?.duration?.toLong() ?: 0L } catch (_: Exception) { 0L }
@@ -212,6 +285,8 @@ class MusicPlaybackService : Service() {
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Koleksi musik perangkat")
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, safeDuration())
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, createNotificationArtwork())
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, createNotificationArtwork())
                 .build()
         )
         val state = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
