@@ -34,6 +34,7 @@ import android.widget.SeekBar
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -170,6 +171,52 @@ class MainActivity : Activity() {
                 close()
             }
             canvas.drawPath(sparkle, paint)
+        }
+    }
+
+    private inner class ReasonIconView(private val tint: Int) : View(this@MainActivity) {
+        private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tint
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val side = minOf(width, height).toFloat()
+            val scale = side / 52f
+            val save = canvas.save()
+            canvas.translate((width - side) / 2f, (height - side) / 2f)
+            canvas.scale(scale, scale)
+
+            // Balon percakapan outline dengan ekor kecil.
+            val bubble = Path().apply {
+                moveTo(10f, 8f)
+                cubicTo(10f, 5f, 13f, 3f, 16f, 3f)
+                lineTo(39f, 3f)
+                cubicTo(43f, 3f, 46f, 6f, 46f, 10f)
+                lineTo(46f, 30f)
+                cubicTo(46f, 34f, 43f, 37f, 39f, 37f)
+                lineTo(25f, 37f)
+                lineTo(14f, 46f)
+                lineTo(16f, 36f)
+                cubicTo(12f, 35f, 10f, 32f, 10f, 28f)
+                close()
+            }
+            canvas.drawPath(bubble, outline)
+
+            val heart = Path().apply {
+                moveTo(28f, 29f)
+                cubicTo(25f, 26f, 18f, 21f, 18f, 16f)
+                cubicTo(18f, 11f, 25f, 10f, 28f, 16f)
+                cubicTo(31f, 10f, 38f, 11f, 38f, 16f)
+                cubicTo(38f, 21f, 31f, 26f, 28f, 29f)
+                close()
+            }
+            canvas.drawPath(heart, outline)
+            canvas.restoreToCount(save)
         }
     }
 
@@ -551,7 +598,6 @@ class MainActivity : Activity() {
                 false
             }
             button.setOnClickListener {
-                recordMoodChoice(label.replace("\n", " "))
                 pressAnimator?.cancel()
                 pressAnimator = ValueAnimator.ofFloat(1f, 1.045f, 1f).apply {
                     duration = 320L
@@ -564,6 +610,10 @@ class MainActivity : Activity() {
                     }
                     start()
                 }
+                showReasonDialog(
+                    label.replace("\n", " "),
+                    iconKind == IconKind.CLOUD
+                )
             }
             return button
         }
@@ -665,7 +715,7 @@ class MainActivity : Activity() {
         musicHandler.post(seekUpdater)
     }
 
-    private fun recordMoodChoice(choice: String) {
+    private fun recordMoodChoice(choice: String, reason: String) {
         val entries = try {
             JSONArray(historyPrefs.getString(historyKey, "[]") ?: "[]")
         } catch (_: Exception) {
@@ -675,12 +725,87 @@ class MainActivity : Activity() {
         val updated = JSONArray()
         updated.put(JSONObject().apply {
             put("choice", choice)
+            put("reason", reason)
             put("timestamp", System.currentTimeMillis())
         })
         for (index in 0 until minOf(entries.length(), 49)) {
             updated.put(entries.getJSONObject(index))
         }
         historyPrefs.edit().putString(historyKey, updated.toString()).apply()
+    }
+
+    private fun showReasonDialog(choice: String, isLeftChoice: Boolean) {
+        val accent = if (isLeftChoice) Color.rgb(222, 126, 164) else Color.rgb(157, 121, 197)
+        val pale = if (isLeftChoice) Color.rgb(255, 241, 247) else Color.rgb(247, 241, 255)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(12), dp(22), dp(4))
+        }
+
+        panel.addView(ReasonIconView(accent), LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+            bottomMargin = dp(8)
+        })
+
+        val title = TextView(this).apply {
+            text = if (isLeftChoice) "Kenapa hari ini tidak sayang mas?" else "Kenapa hari ini sayang mas?"
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(91, 67, 102))
+            gravity = Gravity.CENTER
+        }
+        panel.addView(title, LinearLayout.LayoutParams(-1, -2))
+
+        val subtitle = TextView(this).apply {
+            text = "Ceritakan alasanmu di sini"
+            textSize = 12f
+            setTextColor(Color.rgb(143, 126, 148))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(12))
+        }
+        panel.addView(subtitle, LinearLayout.LayoutParams(-1, -2))
+
+        val reasonInput = EditText(this).apply {
+            hint = "Tulis alasanmu..."
+            textSize = 14f
+            setTextColor(Color.rgb(83, 69, 88))
+            setHintTextColor(Color.rgb(174, 158, 178))
+            gravity = Gravity.TOP or Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 3
+            maxLines = 5
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(pale)
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), accent)
+            }
+        }
+        panel.addView(reasonInput, LinearLayout.LayoutParams(-1, -2))
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(panel)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Kirim alasan", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent)
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.rgb(143, 126, 148))
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val reason = reasonInput.text.toString().trim()
+                if (reason.isEmpty()) {
+                    reasonInput.error = "Tulis alasanmu terlebih dahulu"
+                    reasonInput.requestFocus()
+                } else {
+                    recordMoodChoice(choice, reason)
+                    dialog.dismiss()
+                    Toast.makeText(this, "Alasanmu berhasil disimpan 💗", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun showMoodHistory() {
@@ -704,8 +829,10 @@ class MainActivity : Activity() {
             try {
                 val entry = entries.getJSONObject(index)
                 val choice = entry.optString("choice", "Pilihan")
+                val reason = entry.optString("reason", "").trim()
                 val timestamp = entry.optLong("timestamp", 0L)
-                "• $choice\n  ${dateFormat.format(Date(timestamp))}"
+                val reasonLine = if (reason.isNotEmpty()) "\n  Alasan: $reason" else ""
+                "• $choice$reasonLine\n  ${dateFormat.format(Date(timestamp))}"
             } catch (_: Exception) {
                 null
             }
