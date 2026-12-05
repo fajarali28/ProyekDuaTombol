@@ -279,13 +279,14 @@ class MusicPlaybackService : Service() {
 
     private fun updateMediaState() {
         val title = currentTrackPath?.let { File(it).nameWithoutExtension } ?: "Musik Bebep"
+        val artwork = createNotificationArtwork()
         mediaSession.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Koleksi musik perangkat")
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, safeDuration())
-                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, notificationArtwork)
-                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, createNotificationArtwork())
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, artwork)
+                .putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, artwork)
                 .build()
         )
         val state = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
