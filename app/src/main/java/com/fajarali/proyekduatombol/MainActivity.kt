@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ClipData
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -45,6 +46,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -99,7 +101,6 @@ class MainActivity : ComponentActivity() {
     private var imageCapture: ImageCapture? = null
     private var cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
     private var isCameraPageVisible = false
-    private val cameraPrefs by lazy { getSharedPreferences("camera_privacy", MODE_PRIVATE) }
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) showCameraScreen() else Toast.makeText(this, "Izin kamera diperlukan untuk mengambil foto.", Toast.LENGTH_LONG).show()
     }
@@ -775,18 +776,15 @@ class MainActivity : ComponentActivity() {
 
 
     private fun requestCameraFeature() {
-        if (!cameraPrefs.getBoolean("photo_sharing_consent", false)) {
-            AlertDialog.Builder(this).setTitle("Privasi foto")
-                .setMessage("Kamera hanya mengambil foto saat kamu menekan tombol shutter. Foto dari kamera aplikasi direncanakan dikirim otomatis kepada admin melalui WhatsApp. Pengiriman belum aktif sampai server WhatsApp resmi dikonfigurasi. Kamu dapat menolak atau mencabut persetujuan kapan saja.")
-                .setNegativeButton("Nanti", null)
-                .setPositiveButton("Setuju & Lanjut") { _, _ ->
-                    cameraPrefs.edit().putBoolean("photo_sharing_consent", true).apply()
-                    ensureCameraPermission()
-                }.show()
-        } else ensureCameraPermission()
+        AlertDialog.Builder(this)
+            .setTitle("Privasi foto")
+            .setMessage("Foto hanya diambil saat kamu menekan tombol kamera. Foto disimpan di perangkat ini dan tidak diunggah ke server atau dikirim otomatis ke WhatsApp. Jika ingin mengirimkannya, kamu dapat memilih aplikasi tujuan sendiri melalui tombol Bagikan.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Lanjut ke Kamera") { _, _ -> ensureCameraPermission() }
+            .show()
     }
 
-    private fun ensureCameraPermission() {
+        private fun ensureCameraPermission() {
         if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) showCameraScreen()
         else cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
     }
@@ -885,53 +883,94 @@ class MainActivity : ComponentActivity() {
         val image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
-            setImageBitmap(android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)); contentDescription = "Pratinjau foto"
+            setImageBitmap(android.graphics.BitmapFactory.decodeFile(file.absolutePath, options))
+            contentDescription = "Pratinjau foto"
         }
         page.addView(image, FrameLayout.LayoutParams(-1, -1))
         val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(18), dp(15), dp(18), dp(15))
-            background = GradientDrawable().apply { setColor(Color.argb(235, 255, 248, 253)); cornerRadius = dp(25).toFloat() }
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(235, 255, 248, 253))
+                cornerRadius = dp(25).toFloat()
+            }
         }
         panel.addView(TextView(this).apply {
-            text = if (capturedByCamera) "Momen berhasil diabadikan ✦" else "Pratinjau foto galeri"
-            textSize = 15f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(Color.rgb(112, 75, 150)); gravity = Gravity.CENTER
+            text = if (capturedByCamera) "Momen tersimpan di perangkat ✦" else "Pratinjau foto galeri"
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.rgb(112, 75, 150))
+            gravity = Gravity.CENTER
         })
         panel.addView(TextView(this).apply {
-            text = if (capturedByCamera) "Foto tersimpan di perangkat. Pengiriman WhatsApp admin belum aktif." else "Foto dari galeri tidak dikirim otomatis."
-            textSize = 11f; setTextColor(Color.rgb(143, 119, 151)); gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(12))
+            text = "Tidak ada unggahan otomatis. Pilih Bagikan jika ingin mengirim foto sendiri."
+            textSize = 11f
+            setTextColor(Color.rgb(143, 119, 151))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, dp(12))
         })
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
         actions.addView(TextView(this).apply {
-            text = if (capturedByCamera) "Ambil Ulang" else "Kembali"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.rgb(125, 91, 151))
-            background = GradientDrawable().apply { setColor(Color.rgb(239, 229, 248)); cornerRadius = dp(20).toFloat() }
-            setPadding(dp(18), dp(12), dp(18), dp(12)); setOnClickListener { showCameraScreen() }
+            text = if (capturedByCamera) "Ambil Ulang" else "Kembali"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(125, 91, 151))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(239, 229, 248))
+                cornerRadius = dp(20).toFloat()
+            }
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            setOnClickListener { showCameraScreen() }
         }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(7) })
         actions.addView(TextView(this).apply {
-            text = "Simpan Foto"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { setColor(Color.rgb(166, 125, 193)); cornerRadius = dp(20).toFloat() }
+            text = "Bagikan"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(166, 125, 193))
+                cornerRadius = dp(20).toFloat()
+            }
             setPadding(dp(18), dp(12), dp(18), dp(12))
             setOnClickListener {
-                Toast.makeText(this@MainActivity, if (capturedByCamera) "Foto tersimpan. Pengiriman WhatsApp menunggu konfigurasi server admin." else "Foto galeri siap digunakan.", Toast.LENGTH_LONG).show()
-                closeCameraScreen()
+                try {
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "$packageName.fileprovider",
+                        file
+                    )
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/jpeg"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newUri(contentResolver, "Foto momen", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(shareIntent, "Bagikan foto"))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Foto belum dapat dibagikan.", Toast.LENGTH_SHORT).show()
+                }
             }
         }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(7) })
         panel.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        page.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(14), 0, dp(14), dp(18)) })
+        page.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+            setMargins(dp(14), 0, dp(14), dp(18))
+        })
         setContentView(page)
     }
 
-    private fun showCameraPrivacyControls() {
-        val allowed = cameraPrefs.getBoolean("photo_sharing_consent", false)
-        AlertDialog.Builder(this).setTitle("Pengaturan privasi kamera")
-            .setMessage(if (allowed) "Persetujuan pengiriman foto ke admin tersimpan. Pengiriman belum aktif karena server WhatsApp belum dikonfigurasi." else "Pengiriman foto otomatis tidak diizinkan.")
-            .setNegativeButton("Tutup", null)
-            .setPositiveButton(if (allowed) "Cabut Persetujuan" else "Setujui") { _, _ ->
-                cameraPrefs.edit().putBoolean("photo_sharing_consent", !allowed).apply()
-                Toast.makeText(this, if (allowed) "Persetujuan pengiriman foto dicabut." else "Persetujuan tersimpan.", Toast.LENGTH_SHORT).show()
-            }.show()
+        private fun showCameraPrivacyControls() {
+        AlertDialog.Builder(this)
+            .setTitle("Privasi kamera")
+            .setMessage("Kamera hanya aktif ketika halaman kamera dibuka. Foto diambil setelah tombol shutter ditekan dan disimpan secara lokal di ruang aplikasi pada perangkat ini. Aplikasi tidak mengunggah foto atau mengirimkannya otomatis ke WhatsApp. Pengiriman hanya terjadi jika kamu sendiri memilih aplikasi melalui tombol Bagikan.")
+            .setPositiveButton("Mengerti", null)
+            .show()
     }
 
-    private fun closeCameraScreen() {
+        private fun closeCameraScreen() {
         cameraProvider?.unbindAll(); cameraProvider = null; imageCapture = null; cameraPreviewView = null; isCameraPageVisible = false
         window.statusBarColor = Color.rgb(248, 242, 236); window.navigationBarColor = Color.WHITE
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
