@@ -69,6 +69,7 @@ class MainActivity : Activity() {
         override fun run() {
             val player = MusicPlaybackService.player
             val seek = activeSeekBar
+            activeVinylRecord?.setPlaying(MusicPlaybackService.isPlaying)
             if (player != null && MusicPlaybackService.isActive && seek != null) {
                 try {
                     if (MusicPlaybackService.isPlaying) seek.progress = player.currentPosition
@@ -80,6 +81,7 @@ class MainActivity : Activity() {
     }
     private var activeSeekBar: SeekBar? = null
     private var activeTrackLabel: TextView? = null
+    private var activeVinylRecord: VinylRecordView? = null
 
     private val historyPrefs by lazy {
         getSharedPreferences("mood_history_store", MODE_PRIVATE)
@@ -223,6 +225,87 @@ class MainActivity : Activity() {
                 }
             }
             canvas.restoreToCount(save)
+        }
+    }
+
+    private inner class VinylRecordView(context: Context) : View(context) {
+        private val discPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(190, 151, 211)
+            style = Paint.Style.FILL
+        }
+        private val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(115, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat()
+        }
+        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 224, 238)
+            style = Paint.Style.FILL
+        }
+        private val heartPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(177, 105, 157)
+            style = Paint.Style.FILL
+        }
+        private val sparklePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(221, 164, 197)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+        private var rotation = 0f
+        private val spinAnimator = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 7000L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                rotation = it.animatedValue as Float
+                invalidate()
+            }
+        }
+
+        fun setPlaying(playing: Boolean) {
+            if (playing && !spinAnimator.isStarted) spinAnimator.start()
+            else if (!playing && spinAnimator.isRunning) spinAnimator.pause()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = minOf(dp(70).toFloat(), minOf(width, height) * 0.39f)
+
+            // Kilauan kecil tetap diam agar piringan tampak berputar di dalam dekorasi.
+            canvas.drawLine(cx - radius - dp(13), cy - dp(30), cx - radius - dp(13), cy - dp(18), sparklePaint)
+            canvas.drawLine(cx - radius - dp(19), cy - dp(24), cx - radius - dp(7), cy - dp(24), sparklePaint)
+            canvas.drawLine(cx + radius + dp(10), cy + dp(22), cx + radius + dp(10), cy + dp(34), sparklePaint)
+            canvas.drawLine(cx + radius + dp(4), cy + dp(28), cx + radius + dp(16), cy + dp(28), sparklePaint)
+            canvas.drawCircle(cx + radius + dp(9), cy - dp(34), dp(2).toFloat(), sparklePaint)
+
+            val save = canvas.save()
+            canvas.rotate(rotation, cx, cy)
+            canvas.drawCircle(cx, cy, radius, discPaint)
+            canvas.drawCircle(cx, cy, radius * 0.91f, groovePaint)
+            canvas.drawCircle(cx, cy, radius * 0.76f, groovePaint)
+            canvas.drawCircle(cx, cy, radius * 0.60f, groovePaint)
+            canvas.drawCircle(cx, cy, radius * 0.43f, groovePaint)
+            canvas.drawCircle(cx, cy, radius * 0.27f, labelPaint)
+            canvas.drawCircle(cx, cy, dp(3).toFloat(), heartPaint)
+
+            val heart = Path().apply {
+                moveTo(cx, cy + dp(13))
+                cubicTo(cx - dp(4), cy + dp(9), cx - dp(15), cy + dp(2), cx - dp(15), cy - dp(6))
+                cubicTo(cx - dp(15), cy - dp(15), cx - dp(4), cy - dp(17), cx, cy - dp(8))
+                cubicTo(cx + dp(4), cy - dp(17), cx + dp(15), cy - dp(15), cx + dp(15), cy - dp(6))
+                cubicTo(cx + dp(15), cy + dp(2), cx + dp(4), cy + dp(9), cx, cy + dp(13))
+                close()
+            }
+            canvas.drawPath(heart, heartPaint)
+            canvas.restoreToCount(save)
+        }
+
+        override fun onDetachedFromWindow() {
+            spinAnimator.cancel()
+            super.onDetachedFromWindow()
         }
     }
 
@@ -766,6 +849,16 @@ class MainActivity : Activity() {
         }
         panel.addView(subheading, LinearLayout.LayoutParams(-1, -2))
 
+        val vinylRecord = VinylRecordView(this).apply {
+            contentDescription = "Piringan musik pastel berputar saat musik dimainkan"
+            setPlaying(MusicPlaybackService.isPlaying)
+        }
+        activeVinylRecord = vinylRecord
+        panel.addView(vinylRecord, LinearLayout.LayoutParams(-1, dp(164)).apply {
+            topMargin = dp(2)
+            bottomMargin = dp(4)
+        })
+
         val nowPlaying = TextView(this).apply {
             text = currentTrackName() ?: "Belum ada lagu dipilih"
             textSize = 14f
@@ -931,6 +1024,7 @@ class MainActivity : Activity() {
         musicDialog?.setOnDismissListener {
             activeSeekBar = null
             activeTrackLabel = null
+            activeVinylRecord = null
         }
         musicDialog?.show()
     }
