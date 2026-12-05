@@ -862,8 +862,9 @@ class MainActivity : ComponentActivity() {
             try {
                 val provider = future.get(); cameraProvider = provider
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
-                provider.unbindAll(); provider.bindToLifecycle(this, cameraSelector, preview, imageCapture)
+                val captureUseCase = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                imageCapture = captureUseCase
+                provider.unbindAll(); provider.bindToLifecycle(this, cameraSelector, preview, captureUseCase)
             } catch (_: Exception) { Toast.makeText(this, "Kamera tidak dapat dimulai. Periksa izin atau perangkat.", Toast.LENGTH_LONG).show() }
         }, ContextCompat.getMainExecutor(this))
     }
