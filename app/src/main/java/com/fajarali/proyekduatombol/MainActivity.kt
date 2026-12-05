@@ -264,8 +264,12 @@ class MainActivity : Activity() {
         }
 
         fun setPlaying(playing: Boolean) {
-            if (playing && !spinAnimator.isStarted) spinAnimator.start()
-            else if (!playing && spinAnimator.isRunning) spinAnimator.pause()
+            if (playing) {
+                if (spinAnimator.isPaused) spinAnimator.resume()
+                else if (!spinAnimator.isStarted) spinAnimator.start()
+            } else if (spinAnimator.isRunning) {
+                spinAnimator.pause()
+            }
         }
 
         override fun onDraw(canvas: Canvas) {
